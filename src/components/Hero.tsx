@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { Link } from "react-router-dom";
 import { ArrowLeft, CheckCircle2, Sparkles } from "lucide-react";
 
 const Hero = () => {
@@ -33,12 +34,14 @@ const Hero = () => {
 
           {/* CTA Buttons */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-12 animate-fade-up" style={{ animationDelay: '0.3s' }}>
-            <Button variant="hero" size="xl">
-              התחילו עכשיו בחינם
-              <ArrowLeft className="w-5 h-5" />
+            <Button variant="hero" size="xl" asChild>
+              <Link to="/auth">
+                התחילו עכשיו בחינם
+                <ArrowLeft className="w-5 h-5" />
+              </Link>
             </Button>
-            <Button variant="heroOutline" size="xl">
-              צפו בהדגמה
+            <Button variant="heroOutline" size="xl" asChild>
+              <a href="#how-it-works">צפו בהדגמה</a>
             </Button>
           </div>
 

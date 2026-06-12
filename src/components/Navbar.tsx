@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Menu, X, FileSignature } from "lucide-react";
+import { Link } from "react-router-dom";
 
 const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -32,11 +33,11 @@ const Navbar = () => {
 
           {/* Desktop CTA */}
           <div className="hidden md:flex items-center gap-3">
-            <Button variant="ghost">
-              התחברות לקוחות
+            <Button variant="ghost" asChild>
+              <Link to="/auth">התחברות</Link>
             </Button>
-            <Button variant="hero">
-              התחברות מנהלים
+            <Button variant="hero" asChild>
+              <Link to="/auth">הירשם בחינם</Link>
             </Button>
           </div>
 
@@ -63,11 +64,11 @@ const Navbar = () => {
                 צור קשר
               </a>
               <div className="flex flex-col gap-2 pt-4 border-t border-border">
-                <Button variant="ghost" className="w-full">
-                  התחברות לקוחות
+                <Button variant="ghost" className="w-full" asChild>
+                  <Link to="/auth">התחברות</Link>
                 </Button>
-                <Button variant="hero" className="w-full">
-                  התחברות מנהלים
+                <Button variant="hero" className="w-full" asChild>
+                  <Link to="/auth">הירשם בחינם</Link>
                 </Button>
               </div>
             </div>

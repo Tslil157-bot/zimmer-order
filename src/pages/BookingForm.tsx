@@ -1,0 +1,255 @@
+import { useEffect, useState } from "react";
+import { useParams, Link } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Card } from "@/components/ui/card";
+import SignaturePad from "@/components/SignaturePad";
+import { toast } from "sonner";
+import { Loader2, FileSignature, CheckCircle2, CreditCard, Upload } from "lucide-react";
+import { z } from "zod";
+
+interface LinkData { id: string; owner_id: string; active: boolean; expires_at: string | null; label: string | null; }
+interface Field { id: string; label: string; field_type: string; required: boolean; position: number; }
+interface Profile { zimmer_name: string | null; owner_name: string | null; cancellation_policy: string | null; }
+
+const guestSchema = z.object({
+  guest_name: z.string().trim().min(2, "שם חייב להיות לפחות 2 תווים").max(100),
+  guest_id_number: z.string().trim().min(5, "ת.ז לא תקינה").max(20),
+  guest_phone: z.string().trim().min(8, "טלפון לא תקין").max(20),
+  guest_email: z.string().trim().email("מייל לא תקין").max(255),
+  guest_address: z.string().trim().max(255).optional(),
+  num_guests: z.number().int().min(1).max(50),
+  checkin_date: z.string().min(1, "חובה תאריך כניסה"),
+  checkout_date: z.string().min(1, "חובה תאריך יציאה"),
+  cc_last4: z.string().regex(/^\d{4}$/, "חייב 4 ספרות"),
+  cc_holder_name: z.string().trim().max(100).optional(),
+});
+
+export default function BookingForm() {
+  const { token } = useParams();
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [linkData, setLinkData] = useState<LinkData | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [fields, setFields] = useState<Field[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+
+  // form state
+  const [form, setForm] = useState({
+    guest_name: "", guest_id_number: "", guest_phone: "", guest_email: "", guest_address: "",
+    num_guests: 2, checkin_date: "", checkout_date: "", cc_last4: "", cc_holder_name: "",
+  });
+  const [customData, setCustomData] = useState<Record<string, any>>({});
+  const [policyAccepted, setPolicyAccepted] = useState(false);
+  const [ccScan, setCcScan] = useState<File | null>(null);
+  const [signature, setSignature] = useState<string | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      const { data: link } = await supabase.from("booking_links").select("*").eq("token", token).maybeSingle();
+      if (!link) { setError("הלינק לא קיים"); setLoading(false); return; }
+      if (!link.active) { setError("הלינק הזה כבר אינו פעיל"); setLoading(false); return; }
+      if (link.expires_at && new Date(link.expires_at) < new Date()) { setError("הלינק פג תוקף"); setLoading(false); return; }
+      setLinkData(link);
+
+      const [{ data: prof }, { data: fs }] = await Promise.all([
+        supabase.from("profiles").select("zimmer_name, owner_name, cancellation_policy").eq("id", link.owner_id).maybeSingle(),
+        supabase.from("form_fields").select("*").eq("owner_id", link.owner_id).order("position"),
+      ]);
+      setProfile(prof as Profile);
+      setFields((fs || []) as Field[]);
+      setLoading(false);
+    })();
+  }, [token]);
+
+  const submit = async () => {
+    const parsed = guestSchema.safeParse({ ...form, num_guests: Number(form.num_guests) });
+    if (!parsed.success) return toast.error(parsed.error.issues[0].message);
+    if (!policyAccepted) return toast.error("יש לאשר את נוהל הביטולים");
+    if (!signature) return toast.error("יש לחתום בתחתית הטופס");
+    for (const f of fields) {
+      if (f.required && !customData[f.label]) return toast.error(`חובה למלא: ${f.label}`);
+    }
+    if (!linkData) return;
+
+    setSubmitting(true);
+    try {
+      let scanPath: string | null = null;
+      if (ccScan) {
+        const ext = ccScan.name.split(".").pop() || "jpg";
+        const path = `${linkData.owner_id}/${linkData.id}/${Date.now()}.${ext}`;
+        const { error: upErr } = await supabase.storage.from("credit-card-scans").upload(path, ccScan, { upsert: false });
+        if (upErr) throw upErr;
+        scanPath = path;
+      }
+
+      const { error: insErr } = await supabase.from("bookings").insert({
+        owner_id: linkData.owner_id,
+        link_id: linkData.id,
+        guest_name: parsed.data.guest_name,
+        guest_id_number: parsed.data.guest_id_number,
+        guest_phone: parsed.data.guest_phone,
+        guest_email: parsed.data.guest_email,
+        guest_address: parsed.data.guest_address || null,
+        checkin_date: parsed.data.checkin_date,
+        checkout_date: parsed.data.checkout_date,
+        num_guests: parsed.data.num_guests,
+        custom_data: customData,
+        cc_last4: parsed.data.cc_last4,
+        cc_holder_name: parsed.data.cc_holder_name || null,
+        cc_scan_path: scanPath,
+        signature_data_url: signature,
+        policy_accepted: true,
+        cancellation_policy_snapshot: profile?.cancellation_policy || null,
+      });
+      if (insErr) throw insErr;
+
+      // Fire-and-forget notification email
+      supabase.functions.invoke("notify-booking", { body: { ownerId: linkData.owner_id } }).catch(() => {});
+      setDone(true);
+    } catch (e: any) {
+      toast.error(e.message || "שגיאה בשליחת הטופס");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (loading) return <div className="min-h-screen flex items-center justify-center">טוען...</div>;
+
+  if (error) return (
+    <div dir="rtl" className="min-h-screen flex items-center justify-center p-4">
+      <Card className="p-8 text-center max-w-md">
+        <h1 className="text-xl font-bold mb-2">לא ניתן לטעון את הטופס</h1>
+        <p className="text-muted-foreground">{error}</p>
+      </Card>
+    </div>
+  );
+
+  if (done) return (
+    <div dir="rtl" className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-primary/10 to-accent/10">
+      <Card className="p-8 text-center max-w-md">
+        <CheckCircle2 className="w-16 h-16 mx-auto text-green-600 mb-3" />
+        <h1 className="text-2xl font-bold mb-2">הטופס נשלח בהצלחה!</h1>
+        <p className="text-muted-foreground">בעל הצימר קיבל את הפרטים החתומים. נתראה בקרוב!</p>
+      </Card>
+    </div>
+  );
+
+  return (
+    <div dir="rtl" className="min-h-screen bg-background py-6 px-4">
+      <div className="max-w-2xl mx-auto">
+        <Link to="/" className="flex items-center justify-center gap-2 mb-4">
+          <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center">
+            <FileSignature className="w-4 h-4 text-primary-foreground" />
+          </div>
+          <span className="font-bold">zimmerorder</span>
+        </Link>
+
+        <Card className="p-6 mb-4 text-center bg-gradient-to-br from-primary/5 to-accent/5">
+          <h1 className="text-2xl md:text-3xl font-bold mb-1">{profile?.zimmer_name || "טופס הזמנת אירוח"}</h1>
+          <p className="text-muted-foreground">מלא את הפרטים, חתום ושלח. זה ייקח דקה.</p>
+        </Card>
+
+        <Card className="p-6 space-y-5">
+          <Section title="פרטים אישיים">
+            <Grid>
+              <Field2 label="שם מלא *"><Input value={form.guest_name} onChange={(e) => setForm({ ...form, guest_name: e.target.value })} /></Field2>
+              <Field2 label="תעודת זהות *"><Input value={form.guest_id_number} onChange={(e) => setForm({ ...form, guest_id_number: e.target.value })} /></Field2>
+              <Field2 label="טלפון *"><Input type="tel" value={form.guest_phone} onChange={(e) => setForm({ ...form, guest_phone: e.target.value })} /></Field2>
+              <Field2 label="מייל *"><Input type="email" value={form.guest_email} onChange={(e) => setForm({ ...form, guest_email: e.target.value })} /></Field2>
+              <Field2 label="כתובת" className="md:col-span-2"><Input value={form.guest_address} onChange={(e) => setForm({ ...form, guest_address: e.target.value })} /></Field2>
+            </Grid>
+          </Section>
+
+          <Section title="פרטי השהייה">
+            <Grid>
+              <Field2 label="תאריך כניסה *"><Input type="date" value={form.checkin_date} onChange={(e) => setForm({ ...form, checkin_date: e.target.value })} /></Field2>
+              <Field2 label="תאריך יציאה *"><Input type="date" value={form.checkout_date} onChange={(e) => setForm({ ...form, checkout_date: e.target.value })} /></Field2>
+              <Field2 label="מספר אורחים *"><Input type="number" min={1} max={50} value={form.num_guests} onChange={(e) => setForm({ ...form, num_guests: Number(e.target.value) })} /></Field2>
+            </Grid>
+          </Section>
+
+          {fields.length > 0 && (
+            <Section title="פרטים נוספים">
+              <Grid>
+                {fields.map((f) => (
+                  <Field2 key={f.id} label={`${f.label}${f.required ? " *" : ""}`} className={f.field_type === "textarea" ? "md:col-span-2" : ""}>
+                    {f.field_type === "textarea" ? (
+                      <Textarea value={customData[f.label] || ""} onChange={(e) => setCustomData({ ...customData, [f.label]: e.target.value })} />
+                    ) : f.field_type === "checkbox" ? (
+                      <div className="flex items-center gap-2 mt-1">
+                        <Checkbox checked={!!customData[f.label]} onCheckedChange={(c) => setCustomData({ ...customData, [f.label]: !!c })} />
+                        <span className="text-sm">אני מאשר</span>
+                      </div>
+                    ) : (
+                      <Input type={f.field_type === "number" ? "number" : "text"} value={customData[f.label] || ""} onChange={(e) => setCustomData({ ...customData, [f.label]: e.target.value })} />
+                    )}
+                  </Field2>
+                ))}
+              </Grid>
+            </Section>
+          )}
+
+          <Section title="פרטי כרטיס אשראי (לבטחון בלבד)">
+            <p className="text-xs text-muted-foreground mb-3 flex items-start gap-2">
+              <CreditCard className="w-4 h-4 mt-0.5 shrink-0" />
+              <span>אנו <strong>לא שומרים</strong> את מספר הכרטיס המלא. רק 4 ספרות אחרונות + סריקה לזיהוי במידת הצורך.</span>
+            </p>
+            <Grid>
+              <Field2 label="4 ספרות אחרונות *">
+                <Input value={form.cc_last4} onChange={(e) => setForm({ ...form, cc_last4: e.target.value.replace(/\D/g, "").slice(0, 4) })} maxLength={4} placeholder="1234" />
+              </Field2>
+              <Field2 label="שם בעל הכרטיס">
+                <Input value={form.cc_holder_name} onChange={(e) => setForm({ ...form, cc_holder_name: e.target.value })} />
+              </Field2>
+              <Field2 label="סריקת/צילום הכרטיס (אופציונלי)" className="md:col-span-2">
+                <label className="flex items-center gap-2 cursor-pointer border-2 border-dashed rounded-lg p-3 hover:border-primary/50">
+                  <Upload className="w-4 h-4" />
+                  <span className="text-sm">{ccScan ? ccScan.name : "בחר קובץ או צלם"}</span>
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => setCcScan(e.target.files?.[0] || null)} />
+                </label>
+              </Field2>
+            </Grid>
+          </Section>
+
+          {profile?.cancellation_policy && (
+            <Section title="נוהל ביטולים">
+              <div className="bg-muted/40 rounded-lg p-3 text-sm whitespace-pre-wrap mb-2">{profile.cancellation_policy}</div>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <Checkbox checked={policyAccepted} onCheckedChange={(c) => setPolicyAccepted(!!c)} />
+                <span className="text-sm">קראתי ואני מאשר את נוהל הביטולים *</span>
+              </label>
+            </Section>
+          )}
+
+          <Section title="חתימה דיגיטלית">
+            <p className="text-sm text-muted-foreground mb-3">חתום עם העכבר או האצבע. החתימה תישלח לבעל הצימר.</p>
+            <SignaturePad onSignatureComplete={setSignature} width={320} height={160} />
+            {signature && <p className="text-sm text-green-600 mt-2">✓ החתימה אושרה</p>}
+          </Section>
+
+          <Button onClick={submit} disabled={submitting} className="w-full" size="lg">
+            {submitting && <Loader2 className="w-4 h-4 ml-2 animate-spin" />}
+            שלח טופס חתום
+          </Button>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
+  <div>
+    <h2 className="font-semibold mb-3 text-lg">{title}</h2>
+    {children}
+  </div>
+);
+const Grid = ({ children }: { children: React.ReactNode }) => <div className="grid md:grid-cols-2 gap-3">{children}</div>;
+const Field2 = ({ label, children, className = "" }: { label: string; children: React.ReactNode; className?: string }) => (
+  <div className={className}><Label className="mb-1 block">{label}</Label>{children}</div>
+);

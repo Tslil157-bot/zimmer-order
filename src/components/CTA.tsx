@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Phone, Mail } from "lucide-react";
+import { Link } from "react-router-dom";
 
 const CTA = () => {
   return (
@@ -22,12 +23,14 @@ const CTA = () => {
 
             {/* CTA Buttons */}
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-12">
-              <Button variant="hero" size="xl">
-                הצטרפו עכשיו
-                <ArrowLeft className="w-5 h-5" />
+              <Button variant="hero" size="xl" asChild>
+                <Link to="/auth">
+                  הצטרפו עכשיו
+                  <ArrowLeft className="w-5 h-5" />
+                </Link>
               </Button>
-              <Button variant="heroOutline" size="xl">
-                קבלו הדגמה
+              <Button variant="heroOutline" size="xl" asChild>
+                <a href="#how-it-works">קבלו הדגמה</a>
               </Button>
             </div>
 
