@@ -14,7 +14,173 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      booking_links: {
+        Row: {
+          active: boolean
+          created_at: string
+          expires_at: string | null
+          id: string
+          label: string | null
+          owner_id: string
+          token: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          label?: string | null
+          owner_id: string
+          token?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          label?: string | null
+          owner_id?: string
+          token?: string
+        }
+        Relationships: []
+      }
+      bookings: {
+        Row: {
+          cancellation_policy_snapshot: string | null
+          cc_holder_name: string | null
+          cc_last4: string
+          cc_scan_path: string | null
+          checkin_date: string
+          checkout_date: string
+          created_at: string
+          custom_data: Json | null
+          guest_address: string | null
+          guest_email: string
+          guest_id_number: string
+          guest_name: string
+          guest_phone: string
+          id: string
+          link_id: string | null
+          num_guests: number
+          owner_id: string
+          policy_accepted: boolean
+          signature_data_url: string
+        }
+        Insert: {
+          cancellation_policy_snapshot?: string | null
+          cc_holder_name?: string | null
+          cc_last4: string
+          cc_scan_path?: string | null
+          checkin_date: string
+          checkout_date: string
+          created_at?: string
+          custom_data?: Json | null
+          guest_address?: string | null
+          guest_email: string
+          guest_id_number: string
+          guest_name: string
+          guest_phone: string
+          id?: string
+          link_id?: string | null
+          num_guests?: number
+          owner_id: string
+          policy_accepted?: boolean
+          signature_data_url: string
+        }
+        Update: {
+          cancellation_policy_snapshot?: string | null
+          cc_holder_name?: string | null
+          cc_last4?: string
+          cc_scan_path?: string | null
+          checkin_date?: string
+          checkout_date?: string
+          created_at?: string
+          custom_data?: Json | null
+          guest_address?: string | null
+          guest_email?: string
+          guest_id_number?: string
+          guest_name?: string
+          guest_phone?: string
+          id?: string
+          link_id?: string | null
+          num_guests?: number
+          owner_id?: string
+          policy_accepted?: boolean
+          signature_data_url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bookings_link_id_fkey"
+            columns: ["link_id"]
+            isOneToOne: false
+            referencedRelation: "booking_links"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      form_fields: {
+        Row: {
+          created_at: string
+          field_type: string
+          id: string
+          label: string
+          owner_id: string
+          position: number
+          required: boolean
+        }
+        Insert: {
+          created_at?: string
+          field_type?: string
+          id?: string
+          label: string
+          owner_id: string
+          position?: number
+          required?: boolean
+        }
+        Update: {
+          created_at?: string
+          field_type?: string
+          id?: string
+          label?: string
+          owner_id?: string
+          position?: number
+          required?: boolean
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          cancellation_policy: string | null
+          created_at: string
+          email: string | null
+          id: string
+          owner_name: string | null
+          phone: string | null
+          updated_at: string
+          zimmer_name: string | null
+        }
+        Insert: {
+          cancellation_policy?: string | null
+          created_at?: string
+          email?: string | null
+          id: string
+          owner_name?: string | null
+          phone?: string | null
+          updated_at?: string
+          zimmer_name?: string | null
+        }
+        Update: {
+          cancellation_policy?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          owner_name?: string | null
+          phone?: string | null
+          updated_at?: string
+          zimmer_name?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
