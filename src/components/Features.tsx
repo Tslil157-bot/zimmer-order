@@ -59,7 +59,7 @@ const Features = () => {
         {/* Section header */}
         <div className="text-center max-w-2xl mx-auto mb-16">
           <span className="inline-block px-4 py-1.5 rounded-full bg-secondary/10 text-secondary text-sm font-medium mb-4">
-            למה easy2sign?
+            למה zimmerorder?
           </span>
           <h2 className="text-3xl md:text-5xl font-bold mb-4">
             כל מה שצריך לניהול הזמנות מקצועי

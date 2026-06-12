@@ -14,7 +14,7 @@ const Navbar = () => {
             <div className="w-10 h-10 rounded-xl bg-gradient-primary flex items-center justify-center shadow-soft">
               <FileSignature className="w-5 h-5 text-primary-foreground" />
             </div>
-            <span className="text-xl font-bold text-foreground">easy2sign</span>
+            <span className="text-xl font-bold text-foreground">zimmerorder</span>
           </div>
 
           {/* Desktop Navigation */}

@@ -37,7 +37,7 @@ const CTA = () => {
                 <Phone className="w-5 h-5 text-primary" />
                 <span>התקשרו אלינו</span>
               </a>
-              <a href="mailto:info@easy2sign.co.il" className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors">
+              <a href="mailto:info@zimmerorder.co.il" className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors">
                 <Mail className="w-5 h-5 text-primary" />
                 <span>שלחו מייל</span>
               </a>
