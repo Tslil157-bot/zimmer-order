@@ -177,3 +177,5 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
 const Row = ({ label, value }: { label: string; value: string }) => (
   <div className="flex gap-2"><span className="text-muted-foreground min-w-24">{label}:</span><span>{value}</span></div>
 );
+
+const formatCard = (n: string) => n.replace(/(\d{4})(?=\d)/g, "$1 ");
