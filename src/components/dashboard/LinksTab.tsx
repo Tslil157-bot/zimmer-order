@@ -1,86 +1,71 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Copy, Plus, Power, Trash2 } from "lucide-react";
+import { Copy, Power, Share2, MessageCircle, Mail } from "lucide-react";
 
-interface Link { id: string; token: string; label: string | null; active: boolean; expires_at: string | null; created_at: string; }
+interface BookingLink { id: string; token: string; label: string | null; active: boolean; }
 
 export default function LinksTab({ userId }: { userId: string }) {
-  const [links, setLinks] = useState<Link[]>([]);
-  const [newLabel, setNewLabel] = useState("");
+  const [link, setLink] = useState<BookingLink | null>(null);
   const [loading, setLoading] = useState(true);
 
   const load = async () => {
-    const { data } = await supabase.from("booking_links").select("*").eq("owner_id", userId).order("created_at", { ascending: false });
-    setLinks((data || []) as Link[]);
+    let { data } = await supabase.from("booking_links").select("*").eq("owner_id", userId).order("created_at").limit(1);
+    if (!data || data.length === 0) {
+      const ins = await supabase.from("booking_links").insert({ owner_id: userId, label: "הטופס שלי" }).select().single();
+      if (ins.data) data = [ins.data];
+    }
+    setLink((data?.[0] as BookingLink) || null);
     setLoading(false);
   };
   useEffect(() => { load(); }, [userId]);
 
-  const create = async () => {
-    const { error } = await supabase.from("booking_links").insert({ owner_id: userId, label: newLabel.trim() || null });
-    if (error) return toast.error(error.message);
-    setNewLabel("");
-    load();
-  };
+  const url = link ? `${window.location.origin}/book/${link.token}` : "";
 
-  const copy = (token: string) => {
-    const url = `${window.location.origin}/book/${token}`;
+  const copy = () => {
     navigator.clipboard.writeText(url);
     toast.success("הלינק הועתק!");
   };
 
-  const toggle = async (id: string, active: boolean) => {
-    await supabase.from("booking_links").update({ active: !active }).eq("id", id);
+  const toggle = async () => {
+    if (!link) return;
+    await supabase.from("booking_links").update({ active: !link.active }).eq("id", link.id);
     load();
   };
 
-  const remove = async (id: string) => {
-    await supabase.from("booking_links").delete().eq("id", id);
-    load();
+  const shareWhatsapp = () => window.open(`https://wa.me/?text=${encodeURIComponent(`היי, אנא מלא את טופס ההזמנה: ${url}`)}`, "_blank");
+  const shareEmail = () => window.open(`mailto:?subject=${encodeURIComponent("טופס הזמנת אירוח")}&body=${encodeURIComponent(`היי, אנא מלא את הטופס: ${url}`)}`);
+  const shareNative = async () => {
+    if (navigator.share) await navigator.share({ title: "טופס הזמנה", url }).catch(() => {});
+    else copy();
   };
 
   if (loading) return <div>טוען...</div>;
+  if (!link) return <div className="text-sm text-muted-foreground">לא נמצא טופס.</div>;
 
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-bold mb-1">לינקים להזמנה</h2>
-        <p className="text-sm text-muted-foreground">צור לינק ייחודי ושלח ללקוח. הוא ימלא את הטופס ויחתום.</p>
+        <h2 className="text-xl font-bold mb-1">הטופס שלי</h2>
+        <p className="text-sm text-muted-foreground">הלינק הקבוע שלך. שלח אותו לכל לקוח שירצה להזמין - הוא ימלא את הטופס ויחתום.</p>
       </div>
 
-      <div className="flex gap-2 items-end">
-        <div className="flex-1">
-          <Label>תווית (אופציונלי)</Label>
-          <Input value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="לדוגמה: דצמבר 2026 / משפ׳ כהן" maxLength={100} />
+      <div className="p-4 border rounded-xl bg-gradient-to-br from-primary/5 to-accent/5 space-y-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="text-sm font-semibold">סטטוס: {link.active ? <span className="text-green-600">פעיל</span> : <span className="text-muted-foreground">כבוי</span>}</div>
+          <Button variant="ghost" size="sm" onClick={toggle}>
+            <Power className={`w-4 h-4 ml-1 ${link.active ? "text-green-600" : "text-muted-foreground"}`} />
+            {link.active ? "כבה" : "הפעל"}
+          </Button>
         </div>
-        <Button onClick={create}><Plus className="w-4 h-4 ml-1" /> צור לינק</Button>
-      </div>
-
-      <div className="space-y-2">
-        {links.length === 0 && <p className="text-sm text-muted-foreground">עדיין לא יצרת לינקים.</p>}
-        {links.map((l) => {
-          const url = `${window.location.origin}/book/${l.token}`;
-          return (
-            <div key={l.id} className="p-3 border rounded-lg bg-muted/30 space-y-2">
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <div className="font-medium">{l.label || "ללא תווית"}</div>
-                <div className="flex items-center gap-1">
-                  <Button variant="ghost" size="sm" onClick={() => copy(l.token)}><Copy className="w-4 h-4 ml-1" />העתק</Button>
-                  <Button variant="ghost" size="sm" onClick={() => toggle(l.id, l.active)}>
-                    <Power className={`w-4 h-4 ml-1 ${l.active ? "text-green-600" : "text-muted-foreground"}`} />
-                    {l.active ? "פעיל" : "כבוי"}
-                  </Button>
-                  <Button variant="ghost" size="icon" onClick={() => remove(l.id)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
-                </div>
-              </div>
-              <div className="text-xs text-muted-foreground break-all" dir="ltr">{url}</div>
-            </div>
-          );
-        })}
+        <div className="text-xs break-all bg-background border rounded-lg p-2" dir="ltr">{url}</div>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={copy}><Copy className="w-4 h-4 ml-1" />העתק לינק</Button>
+          <Button size="sm" variant="outline" onClick={shareWhatsapp}><MessageCircle className="w-4 h-4 ml-1" />שתף בוואטסאפ</Button>
+          <Button size="sm" variant="outline" onClick={shareEmail}><Mail className="w-4 h-4 ml-1" />שלח במייל</Button>
+          <Button size="sm" variant="outline" onClick={shareNative}><Share2 className="w-4 h-4 ml-1" />שתף</Button>
+        </div>
       </div>
     </div>
   );
