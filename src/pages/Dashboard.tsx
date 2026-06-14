@@ -58,7 +58,7 @@ export default function Dashboard() {
         <h1 className="text-2xl md:text-3xl font-bold mb-6">הדשבורד שלי</h1>
         <Tabs defaultValue="links" className="w-full">
           <TabsList className="grid grid-cols-4 w-full mb-6">
-            <TabsTrigger value="links">לינקים</TabsTrigger>
+            <TabsTrigger value="links">הטופס שלי</TabsTrigger>
             <TabsTrigger value="bookings">הזמנות</TabsTrigger>
             <TabsTrigger value="form">עורך טופס</TabsTrigger>
             <TabsTrigger value="profile">פרופיל</TabsTrigger>
