@@ -1,0 +1,1 @@
+REVOKE EXECUTE ON FUNCTION public.create_default_booking_link() FROM PUBLIC, anon, authenticated;
