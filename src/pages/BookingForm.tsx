@@ -14,7 +14,7 @@ import { z } from "zod";
 
 interface LinkData { id: string; owner_id: string; active: boolean; expires_at: string | null; label: string | null; }
 interface Field { id: string; label: string; field_type: string; required: boolean; position: number; }
-interface Profile { zimmer_name: string | null; owner_name: string | null; cancellation_policy: string | null; }
+interface Profile { zimmer_name: string | null; owner_name: string | null; cancellation_policy: string | null; regulations: string | null; logo_url: string | null; }
 
 const guestSchema = z.object({
   guest_name: z.string().trim().min(2, "שם חייב להיות לפחות 2 תווים").max(100),
@@ -35,6 +35,7 @@ export default function BookingForm() {
   const [submitting, setSubmitting] = useState(false);
   const [linkData, setLinkData] = useState<LinkData | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [fields, setFields] = useState<Field[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -46,6 +47,7 @@ export default function BookingForm() {
   });
   const [customData, setCustomData] = useState<Record<string, any>>({});
   const [policyAccepted, setPolicyAccepted] = useState(false);
+  const [regulationsAccepted, setRegulationsAccepted] = useState(false);
   const [ccScan, setCcScan] = useState<File | null>(null);
   const [signature, setSignature] = useState<string | null>(null);
 
@@ -58,19 +60,31 @@ export default function BookingForm() {
       setLinkData(link);
 
       const [{ data: prof }, { data: fs }] = await Promise.all([
-        supabase.from("profiles").select("zimmer_name, owner_name, cancellation_policy").eq("id", link.owner_id).maybeSingle(),
+        supabase.from("profiles").select("zimmer_name, owner_name, cancellation_policy, regulations, logo_url").eq("id", link.owner_id).maybeSingle(),
         supabase.from("form_fields").select("*").eq("owner_id", link.owner_id).order("position"),
       ]);
-      setProfile(prof as Profile);
+      const p = prof as Profile | null;
+      setProfile(p);
+      if (p?.logo_url) {
+        const { data: signed } = await supabase.storage.from("zimmer-logos").createSignedUrl(p.logo_url, 3600);
+        if (signed?.signedUrl) setLogoUrl(signed.signedUrl);
+      }
       setFields((fs || []) as Field[]);
       setLoading(false);
     })();
   }, [token]);
 
+  const numNights = (() => {
+    if (!form.checkin_date || !form.checkout_date) return 0;
+    const ms = new Date(form.checkout_date).getTime() - new Date(form.checkin_date).getTime();
+    return Math.max(0, Math.round(ms / 86400000));
+  })();
+
   const submit = async () => {
     const parsed = guestSchema.safeParse({ ...form, num_guests: Number(form.num_guests) });
     if (!parsed.success) return toast.error(parsed.error.issues[0].message);
     if (!policyAccepted) return toast.error("יש לאשר את נוהל הביטולים");
+    if (profile?.regulations && !regulationsAccepted) return toast.error("יש לאשר את תקנון הצימר");
     if (!signature) return toast.error("יש לחתום בתחתית הטופס");
     for (const f of fields) {
       if (f.required && !customData[f.label]) return toast.error(`חובה למלא: ${f.label}`);
@@ -151,6 +165,7 @@ export default function BookingForm() {
         </Link>
 
         <Card className="p-6 mb-4 text-center bg-gradient-to-br from-primary/5 to-accent/5">
+          {logoUrl && <img src={logoUrl} alt="לוגו הצימר" className="w-20 h-20 object-contain mx-auto mb-3 rounded-lg bg-white p-1 border" />}
           <h1 className="text-2xl md:text-3xl font-bold mb-1">{profile?.zimmer_name || "טופס הזמנת אירוח"}</h1>
           <p className="text-muted-foreground">מלא את הפרטים, חתום ושלח. זה ייקח דקה.</p>
         </Card>
@@ -171,6 +186,7 @@ export default function BookingForm() {
               <Field2 label="תאריך כניסה *"><Input type="date" value={form.checkin_date} onChange={(e) => setForm({ ...form, checkin_date: e.target.value })} /></Field2>
               <Field2 label="תאריך יציאה *"><Input type="date" value={form.checkout_date} onChange={(e) => setForm({ ...form, checkout_date: e.target.value })} /></Field2>
               <Field2 label="מספר אורחים *"><Input type="number" min={1} max={50} value={form.num_guests} onChange={(e) => setForm({ ...form, num_guests: Number(e.target.value) })} /></Field2>
+              <Field2 label="מספר לילות"><Input type="number" value={numNights} readOnly className="bg-muted/40" /></Field2>
             </Grid>
           </Section>
 
@@ -223,6 +239,16 @@ export default function BookingForm() {
               <label className="flex items-center gap-2 cursor-pointer">
                 <Checkbox checked={policyAccepted} onCheckedChange={(c) => setPolicyAccepted(!!c)} />
                 <span className="text-sm">קראתי ואני מאשר את נוהל הביטולים *</span>
+              </label>
+            </Section>
+          )}
+
+          {profile?.regulations && (
+            <Section title="תקנון הצימר">
+              <div className="bg-muted/40 rounded-lg p-3 text-sm whitespace-pre-wrap mb-2 max-h-60 overflow-y-auto">{profile.regulations}</div>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <Checkbox checked={regulationsAccepted} onCheckedChange={(c) => setRegulationsAccepted(!!c)} />
+                <span className="text-sm">קראתי ואני מאשר את תקנון הצימר *</span>
               </label>
             </Section>
           )}
