@@ -11,13 +11,15 @@ interface Booking {
   guest_address: string | null; checkin_date: string; checkout_date: string; num_guests: number;
   custom_data: any; cc_last4: string; cc_holder_name: string | null; cc_scan_path: string | null;
   signature_data_url: string; cancellation_policy_snapshot: string | null; created_at: string;
-  status: "waiting" | "signed" | "confirmed" | "cancelled";
+  status: "waiting" | "signed" | "confirmed" | "checked_out" | "cancelled";
+  cc_full_number: string | null; cc_expiry: string | null; cc_cvv: string | null; cc_cleared_at: string | null;
 }
 
 const STATUS: Record<Booking["status"], { label: string; cls: string }> = {
   waiting: { label: "ממתין לחתימה", cls: "bg-amber-100 text-amber-800 border-amber-300" },
   signed: { label: "נחתם", cls: "bg-blue-100 text-blue-800 border-blue-300" },
   confirmed: { label: "אושר", cls: "bg-green-100 text-green-800 border-green-300" },
+  checked_out: { label: "האורח עזב", cls: "bg-slate-200 text-slate-700 border-slate-300" },
   cancelled: { label: "בוטל", cls: "bg-red-100 text-red-800 border-red-300" },
 };
 
@@ -51,9 +53,13 @@ export default function BookingsTab({ userId }: { userId: string }) {
   };
 
   const setStatus = async (id: string, status: Booking["status"]) => {
+    if ((status === "checked_out" || status === "cancelled") &&
+        !confirm(status === "checked_out"
+          ? "סימון האורח כעזב ימחק לצמיתות את פרטי כרטיס האשראי. להמשיך?"
+          : "ביטול ההזמנה ימחק לצמיתות את פרטי כרטיס האשראי. להמשיך?")) return;
     const { error } = await supabase.from("bookings").update({ status } as any).eq("id", id);
     if (error) return toast.error(error.message);
-    setBookings((bs) => bs.map((b) => (b.id === id ? { ...b, status } : b)));
+    await load();
     toast.success("הסטטוס עודכן");
   };
 
@@ -124,16 +130,24 @@ export default function BookingsTab({ userId }: { userId: string }) {
                 </Section>
               )}
               <Section title="פרטי כרטיס אשראי (לבטחון בלבד)">
-                <div className="flex items-center gap-2 mb-2 text-muted-foreground">
-                  <CreditCard className="w-4 h-4" />
-                  <span>•••• •••• •••• {open.cc_last4}</span>
-                </div>
-                {open.cc_holder_name && <Row label="בעל הכרטיס" value={open.cc_holder_name} />}
-                {scanUrl && (
-                  <div>
-                    <div className="text-xs text-muted-foreground mb-1">סריקת כרטיס:</div>
-                    <img src={scanUrl} alt="סריקת כרטיס" className="max-w-full rounded border" />
+                {open.cc_cleared_at ? (
+                  <div className="text-sm text-muted-foreground p-3 rounded-lg bg-muted/40 border">
+                    פרטי הכרטיס נמחקו אוטומטית בתאריך {format(new Date(open.cc_cleared_at), "dd/MM/yyyy HH:mm")} (4 ספרות אחרונות: •••• {open.cc_last4})
+                    {open.cc_holder_name && <div className="mt-1">בעל הכרטיס: {open.cc_holder_name}</div>}
                   </div>
+                ) : (
+                  <>
+                    <div className="flex items-center gap-2 mb-2 text-foreground">
+                      <CreditCard className="w-4 h-4" />
+                      <span className="font-mono tracking-wider">{open.cc_full_number ? formatCard(open.cc_full_number) : `•••• •••• •••• ${open.cc_last4}`}</span>
+                    </div>
+                    {open.cc_expiry && <Row label="תוקף" value={open.cc_expiry} />}
+                    {open.cc_cvv && <Row label="CVV" value={open.cc_cvv} />}
+                    {open.cc_holder_name && <Row label="בעל הכרטיס" value={open.cc_holder_name} />}
+                    <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2 mt-2">
+                      הפרטים נמחקים אוטומטית בעת סימון "האורח עזב" או "בוטל".
+                    </p>
+                  </>
                 )}
               </Section>
               {open.cancellation_policy_snapshot && (
@@ -163,3 +177,5 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
 const Row = ({ label, value }: { label: string; value: string }) => (
   <div className="flex gap-2"><span className="text-muted-foreground min-w-24">{label}:</span><span>{value}</span></div>
 );
+
+const formatCard = (n: string) => n.replace(/(\d{4})(?=\d)/g, "$1 ");
