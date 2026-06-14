@@ -11,7 +11,15 @@ interface Booking {
   guest_address: string | null; checkin_date: string; checkout_date: string; num_guests: number;
   custom_data: any; cc_last4: string; cc_holder_name: string | null; cc_scan_path: string | null;
   signature_data_url: string; cancellation_policy_snapshot: string | null; created_at: string;
+  status: "waiting" | "signed" | "confirmed" | "cancelled";
 }
+
+const STATUS: Record<Booking["status"], { label: string; cls: string }> = {
+  waiting: { label: "ממתין לחתימה", cls: "bg-amber-100 text-amber-800 border-amber-300" },
+  signed: { label: "נחתם", cls: "bg-blue-100 text-blue-800 border-blue-300" },
+  confirmed: { label: "אושר", cls: "bg-green-100 text-green-800 border-green-300" },
+  cancelled: { label: "בוטל", cls: "bg-red-100 text-red-800 border-red-300" },
+};
 
 export default function BookingsTab({ userId }: { userId: string }) {
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -42,6 +50,13 @@ export default function BookingsTab({ userId }: { userId: string }) {
     load();
   };
 
+  const setStatus = async (id: string, status: Booking["status"]) => {
+    const { error } = await supabase.from("bookings").update({ status } as any).eq("id", id);
+    if (error) return toast.error(error.message);
+    setBookings((bs) => bs.map((b) => (b.id === id ? { ...b, status } : b)));
+    toast.success("הסטטוס עודכן");
+  };
+
   if (loading) return <div>טוען...</div>;
 
   return (
@@ -56,13 +71,27 @@ export default function BookingsTab({ userId }: { userId: string }) {
         {bookings.map((b) => (
           <div key={b.id} className="p-3 border rounded-lg bg-muted/30 flex items-center justify-between gap-3 flex-wrap">
             <div>
-              <div className="font-semibold">{b.guest_name}</div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-semibold">{b.guest_name}</span>
+                <span className={`text-xs px-2 py-0.5 rounded-full border ${STATUS[b.status]?.cls || ""}`}>
+                  {STATUS[b.status]?.label || b.status}
+                </span>
+              </div>
               <div className="text-xs text-muted-foreground">
                 {format(new Date(b.checkin_date), "dd/MM/yyyy")} → {format(new Date(b.checkout_date), "dd/MM/yyyy")} · {b.num_guests} אורחים
               </div>
               <div className="text-xs text-muted-foreground">{b.guest_phone} · {b.guest_email}</div>
             </div>
             <div className="flex items-center gap-1">
+              <select
+                className="text-xs border rounded px-2 py-1 bg-background"
+                value={b.status}
+                onChange={(e) => setStatus(b.id, e.target.value as Booking["status"])}
+              >
+                {Object.entries(STATUS).map(([k, v]) => (
+                  <option key={k} value={k}>{v.label}</option>
+                ))}
+              </select>
               <Button variant="outline" size="sm" onClick={() => view(b)}><Eye className="w-4 h-4 ml-1" />צפה</Button>
               <Button variant="ghost" size="icon" onClick={() => remove(b.id)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
             </div>
