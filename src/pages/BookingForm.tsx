@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Card } from "@/components/ui/card";
 import SignaturePad from "@/components/SignaturePad";
 import { toast } from "sonner";
-import { Loader2, FileSignature, CheckCircle2, CreditCard, Upload } from "lucide-react";
+import { Loader2, FileSignature, CheckCircle2, CreditCard, ShieldCheck } from "lucide-react";
 import { z } from "zod";
 
 interface LinkData { id: string; owner_id: string; active: boolean; expires_at: string | null; label: string | null; }
@@ -25,7 +25,9 @@ const guestSchema = z.object({
   num_guests: z.number().int().min(1).max(50),
   checkin_date: z.string().min(1, "חובה תאריך כניסה"),
   checkout_date: z.string().min(1, "חובה תאריך יציאה"),
-  cc_last4: z.string().regex(/^\d{4}$/, "חייב 4 ספרות"),
+  cc_full_number: z.string().regex(/^\d{13,19}$/, "מספר כרטיס לא תקין (13-19 ספרות)"),
+  cc_expiry: z.string().regex(/^(0[1-9]|1[0-2])\/\d{2}$/, "תוקף בפורמט MM/YY"),
+  cc_cvv: z.string().regex(/^\d{3,4}$/, "CVV 3-4 ספרות"),
   cc_holder_name: z.string().trim().max(100).optional(),
 });
 
@@ -43,12 +45,12 @@ export default function BookingForm() {
   // form state
   const [form, setForm] = useState({
     guest_name: "", guest_id_number: "", guest_phone: "", guest_email: "", guest_address: "",
-    num_guests: 2, checkin_date: "", checkout_date: "", cc_last4: "", cc_holder_name: "",
+    num_guests: 2, checkin_date: "", checkout_date: "",
+    cc_full_number: "", cc_expiry: "", cc_cvv: "", cc_holder_name: "",
   });
   const [customData, setCustomData] = useState<Record<string, any>>({});
   const [policyAccepted, setPolicyAccepted] = useState(false);
   const [regulationsAccepted, setRegulationsAccepted] = useState(false);
-  const [ccScan, setCcScan] = useState<File | null>(null);
   const [signature, setSignature] = useState<string | null>(null);
 
   useEffect(() => {
@@ -93,15 +95,6 @@ export default function BookingForm() {
 
     setSubmitting(true);
     try {
-      let scanPath: string | null = null;
-      if (ccScan) {
-        const ext = ccScan.name.split(".").pop() || "jpg";
-        const path = `${linkData.owner_id}/${linkData.id}/${Date.now()}.${ext}`;
-        const { error: upErr } = await supabase.storage.from("credit-card-scans").upload(path, ccScan, { upsert: false });
-        if (upErr) throw upErr;
-        scanPath = path;
-      }
-
       const { error: insErr } = await supabase.from("bookings").insert({
         owner_id: linkData.owner_id,
         link_id: linkData.id,
@@ -114,13 +107,16 @@ export default function BookingForm() {
         checkout_date: parsed.data.checkout_date,
         num_guests: parsed.data.num_guests,
         custom_data: customData,
-        cc_last4: parsed.data.cc_last4,
+        cc_last4: parsed.data.cc_full_number.slice(-4),
+        cc_full_number: parsed.data.cc_full_number,
+        cc_expiry: parsed.data.cc_expiry,
+        cc_cvv: parsed.data.cc_cvv,
         cc_holder_name: parsed.data.cc_holder_name || null,
-        cc_scan_path: scanPath,
+        cc_scan_path: null,
         signature_data_url: signature,
         policy_accepted: true,
         cancellation_policy_snapshot: profile?.cancellation_policy || null,
-      });
+      } as any);
       if (insErr) throw insErr;
 
       // Fire-and-forget notification email
@@ -213,22 +209,45 @@ export default function BookingForm() {
 
           <Section title="פרטי כרטיס אשראי (לבטחון בלבד)">
             <p className="text-xs text-muted-foreground mb-3 flex items-start gap-2">
-              <CreditCard className="w-4 h-4 mt-0.5 shrink-0" />
-              <span>אנו <strong>לא שומרים</strong> את מספר הכרטיס המלא. רק 4 ספרות אחרונות + סריקה לזיהוי במידת הצורך.</span>
+              <ShieldCheck className="w-4 h-4 mt-0.5 shrink-0 text-primary" />
+              <span>הפרטים נשמרים <strong>לבטחון בלבד</strong> ונמחקים אוטומטית מהמערכת בסיום השהייה.</span>
             </p>
             <Grid>
-              <Field2 label="4 ספרות אחרונות *">
-                <Input value={form.cc_last4} onChange={(e) => setForm({ ...form, cc_last4: e.target.value.replace(/\D/g, "").slice(0, 4) })} maxLength={4} placeholder="1234" />
+              <Field2 label="מספר כרטיס *" className="md:col-span-2">
+                <Input
+                  inputMode="numeric"
+                  autoComplete="cc-number"
+                  value={form.cc_full_number}
+                  onChange={(e) => setForm({ ...form, cc_full_number: e.target.value.replace(/\D/g, "").slice(0, 19) })}
+                  placeholder="1234 5678 9012 3456"
+                />
               </Field2>
-              <Field2 label="שם בעל הכרטיס">
+              <Field2 label="תוקף (MM/YY) *">
+                <Input
+                  inputMode="numeric"
+                  autoComplete="cc-exp"
+                  value={form.cc_expiry}
+                  onChange={(e) => {
+                    let v = e.target.value.replace(/\D/g, "").slice(0, 4);
+                    if (v.length >= 3) v = v.slice(0, 2) + "/" + v.slice(2);
+                    setForm({ ...form, cc_expiry: v });
+                  }}
+                  placeholder="12/27"
+                  maxLength={5}
+                />
+              </Field2>
+              <Field2 label="CVV *">
+                <Input
+                  inputMode="numeric"
+                  autoComplete="cc-csc"
+                  value={form.cc_cvv}
+                  onChange={(e) => setForm({ ...form, cc_cvv: e.target.value.replace(/\D/g, "").slice(0, 4) })}
+                  placeholder="123"
+                  maxLength={4}
+                />
+              </Field2>
+              <Field2 label="שם בעל הכרטיס *" className="md:col-span-2">
                 <Input value={form.cc_holder_name} onChange={(e) => setForm({ ...form, cc_holder_name: e.target.value })} />
-              </Field2>
-              <Field2 label="סריקת/צילום הכרטיס (אופציונלי)" className="md:col-span-2">
-                <label className="flex items-center gap-2 cursor-pointer border-2 border-dashed rounded-lg p-3 hover:border-primary/50">
-                  <Upload className="w-4 h-4" />
-                  <span className="text-sm">{ccScan ? ccScan.name : "בחר קובץ או צלם"}</span>
-                  <input type="file" accept="image/*" className="hidden" onChange={(e) => setCcScan(e.target.files?.[0] || null)} />
-                </label>
               </Field2>
             </Grid>
           </Section>
