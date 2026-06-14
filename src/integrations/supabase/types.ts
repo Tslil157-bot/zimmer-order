@@ -65,6 +65,7 @@ export type Database = {
           owner_id: string
           policy_accepted: boolean
           signature_data_url: string
+          status: Database["public"]["Enums"]["booking_status"]
         }
         Insert: {
           cancellation_policy_snapshot?: string | null
@@ -86,6 +87,7 @@ export type Database = {
           owner_id: string
           policy_accepted?: boolean
           signature_data_url: string
+          status?: Database["public"]["Enums"]["booking_status"]
         }
         Update: {
           cancellation_policy_snapshot?: string | null
@@ -107,6 +109,7 @@ export type Database = {
           owner_id?: string
           policy_accepted?: boolean
           signature_data_url?: string
+          status?: Database["public"]["Enums"]["booking_status"]
         }
         Relationships: [
           {
@@ -154,8 +157,10 @@ export type Database = {
           created_at: string
           email: string | null
           id: string
+          logo_url: string | null
           owner_name: string | null
           phone: string | null
+          regulations: string | null
           updated_at: string
           zimmer_name: string | null
         }
@@ -164,8 +169,10 @@ export type Database = {
           created_at?: string
           email?: string | null
           id: string
+          logo_url?: string | null
           owner_name?: string | null
           phone?: string | null
+          regulations?: string | null
           updated_at?: string
           zimmer_name?: string | null
         }
@@ -174,8 +181,10 @@ export type Database = {
           created_at?: string
           email?: string | null
           id?: string
+          logo_url?: string | null
           owner_name?: string | null
           phone?: string | null
+          regulations?: string | null
           updated_at?: string
           zimmer_name?: string | null
         }
@@ -189,7 +198,7 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      [_ in never]: never
+      booking_status: "waiting" | "signed" | "confirmed" | "cancelled"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -316,6 +325,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      booking_status: ["waiting", "signed", "confirmed", "cancelled"],
+    },
   },
 } as const
