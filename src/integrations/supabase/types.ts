@@ -47,6 +47,10 @@ export type Database = {
       bookings: {
         Row: {
           cancellation_policy_snapshot: string | null
+          cc_cleared_at: string | null
+          cc_cvv: string | null
+          cc_expiry: string | null
+          cc_full_number: string | null
           cc_holder_name: string | null
           cc_last4: string
           cc_scan_path: string | null
@@ -69,6 +73,10 @@ export type Database = {
         }
         Insert: {
           cancellation_policy_snapshot?: string | null
+          cc_cleared_at?: string | null
+          cc_cvv?: string | null
+          cc_expiry?: string | null
+          cc_full_number?: string | null
           cc_holder_name?: string | null
           cc_last4: string
           cc_scan_path?: string | null
@@ -91,6 +99,10 @@ export type Database = {
         }
         Update: {
           cancellation_policy_snapshot?: string | null
+          cc_cleared_at?: string | null
+          cc_cvv?: string | null
+          cc_expiry?: string | null
+          cc_full_number?: string | null
           cc_holder_name?: string | null
           cc_last4?: string
           cc_scan_path?: string | null
@@ -198,7 +210,12 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      booking_status: "waiting" | "signed" | "confirmed" | "cancelled"
+      booking_status:
+        | "waiting"
+        | "signed"
+        | "confirmed"
+        | "cancelled"
+        | "checked_out"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -326,7 +343,13 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      booking_status: ["waiting", "signed", "confirmed", "cancelled"],
+      booking_status: [
+        "waiting",
+        "signed",
+        "confirmed",
+        "cancelled",
+        "checked_out",
+      ],
     },
   },
 } as const
