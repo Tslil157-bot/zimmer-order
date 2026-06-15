@@ -204,7 +204,33 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      public_profiles: {
+        Row: {
+          cancellation_policy: string | null
+          id: string | null
+          logo_url: string | null
+          owner_name: string | null
+          regulations: string | null
+          zimmer_name: string | null
+        }
+        Insert: {
+          cancellation_policy?: string | null
+          id?: string | null
+          logo_url?: string | null
+          owner_name?: string | null
+          regulations?: string | null
+          zimmer_name?: string | null
+        }
+        Update: {
+          cancellation_policy?: string | null
+          id?: string | null
+          logo_url?: string | null
+          owner_name?: string | null
+          regulations?: string | null
+          zimmer_name?: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       [_ in never]: never
