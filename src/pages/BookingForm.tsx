@@ -150,17 +150,6 @@ export default function BookingForm() {
 
   if (loading) return <div className="min-h-screen flex items-center justify-center">טוען...</div>;
 
-  if (browserBlocked) return (
-    <div dir="rtl" className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-primary/10 to-accent/10">
-      <Card className="p-8 text-center max-w-md">
-        <h1 className="text-2xl font-bold mb-3">יש לפתוח את הטופס בדפדפן Chrome</h1>
-        <p className="text-muted-foreground mb-4">לצורך אבטחה ותאימות מלאה, הטופס נתמך אך ורק בדפדפן Google Chrome.</p>
-        <p className="text-sm text-muted-foreground mb-4">העתק את הקישור הזה ופתח אותו ב-Chrome:</p>
-        <div className="bg-muted/40 rounded-lg p-2 text-xs break-all mb-4">{window.location.href}</div>
-        <a href="https://www.google.com/chrome/" target="_blank" rel="noreferrer" className="text-primary underline text-sm">להורדת Chrome</a>
-      </Card>
-    </div>
-  );
 
   if (error) return (
     <div dir="rtl" className="min-h-screen flex items-center justify-center p-4">
