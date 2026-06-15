@@ -41,6 +41,14 @@ export default function BookingForm() {
   const [fields, setFields] = useState<Field[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [browserBlocked, setBrowserBlocked] = useState(false);
+
+  useEffect(() => {
+    const ua = navigator.userAgent;
+    const isChrome = /Chrome\//.test(ua) && !/Edg\//.test(ua) && !/OPR\//.test(ua) && !/SamsungBrowser/.test(ua) && !/FxiOS|CriOS/.test(ua);
+    const isChromeIOS = /CriOS\//.test(ua);
+    if (!isChrome && !isChromeIOS) setBrowserBlocked(true);
+  }, []);
 
   // form state
   const [form, setForm] = useState({
@@ -62,10 +70,10 @@ export default function BookingForm() {
       setLinkData(link);
 
       const [{ data: prof }, { data: fs }] = await Promise.all([
-        supabase.from("profiles").select("zimmer_name, owner_name, cancellation_policy, regulations, logo_url").eq("id", link.owner_id).maybeSingle(),
+        supabase.rpc("get_public_profile", { _owner_id: link.owner_id }),
         supabase.from("form_fields").select("*").eq("owner_id", link.owner_id).order("position"),
       ]);
-      const p = prof as Profile | null;
+      const p = (Array.isArray(prof) ? prof[0] : prof) as Profile | null;
       setProfile(p);
       if (p?.logo_url) {
         const { data: signed } = await supabase.storage.from("zimmer-logos").createSignedUrl(p.logo_url, 3600);
@@ -130,6 +138,18 @@ export default function BookingForm() {
   };
 
   if (loading) return <div className="min-h-screen flex items-center justify-center">טוען...</div>;
+
+  if (browserBlocked) return (
+    <div dir="rtl" className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-primary/10 to-accent/10">
+      <Card className="p-8 text-center max-w-md">
+        <h1 className="text-2xl font-bold mb-3">יש לפתוח את הטופס בדפדפן Chrome</h1>
+        <p className="text-muted-foreground mb-4">לצורך אבטחה ותאימות מלאה, הטופס נתמך אך ורק בדפדפן Google Chrome.</p>
+        <p className="text-sm text-muted-foreground mb-4">העתק את הקישור הזה ופתח אותו ב-Chrome:</p>
+        <div className="bg-muted/40 rounded-lg p-2 text-xs break-all mb-4">{window.location.href}</div>
+        <a href="https://www.google.com/chrome/" target="_blank" rel="noreferrer" className="text-primary underline text-sm">להורדת Chrome</a>
+      </Card>
+    </div>
+  );
 
   if (error) return (
     <div dir="rtl" className="min-h-screen flex items-center justify-center p-4">

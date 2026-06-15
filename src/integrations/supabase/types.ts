@@ -207,7 +207,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_public_profile: {
+        Args: { _owner_id: string }
+        Returns: {
+          cancellation_policy: string
+          id: string
+          logo_url: string
+          owner_name: string
+          regulations: string
+          zimmer_name: string
+        }[]
+      }
     }
     Enums: {
       booking_status:
