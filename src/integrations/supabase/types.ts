@@ -204,36 +204,20 @@ export type Database = {
       }
     }
     Views: {
-      public_profiles: {
-        Row: {
-          cancellation_policy: string | null
-          id: string | null
-          logo_url: string | null
-          owner_name: string | null
-          regulations: string | null
-          zimmer_name: string | null
-        }
-        Insert: {
-          cancellation_policy?: string | null
-          id?: string | null
-          logo_url?: string | null
-          owner_name?: string | null
-          regulations?: string | null
-          zimmer_name?: string | null
-        }
-        Update: {
-          cancellation_policy?: string | null
-          id?: string | null
-          logo_url?: string | null
-          owner_name?: string | null
-          regulations?: string | null
-          zimmer_name?: string | null
-        }
-        Relationships: []
-      }
+      [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_public_profile: {
+        Args: { _owner_id: string }
+        Returns: {
+          cancellation_policy: string
+          id: string
+          logo_url: string
+          owner_name: string
+          regulations: string
+          zimmer_name: string
+        }[]
+      }
     }
     Enums: {
       booking_status:
