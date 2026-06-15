@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Card } from "@/components/ui/card";
 import SignaturePad from "@/components/SignaturePad";
 import { toast } from "sonner";
-import { Loader2, FileSignature, CheckCircle2, CreditCard, ShieldCheck } from "lucide-react";
+import { Loader2, FileSignature, CheckCircle2, CreditCard, ShieldCheck, Chrome, Copy, X } from "lucide-react";
 import { z } from "zod";
 
 interface LinkData { id: string; owner_id: string; active: boolean; expires_at: string | null; label: string | null; }
@@ -41,14 +41,25 @@ export default function BookingForm() {
   const [fields, setFields] = useState<Field[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
-  const [browserBlocked, setBrowserBlocked] = useState(false);
+  const [showChromeBanner, setShowChromeBanner] = useState(false);
 
   useEffect(() => {
     const ua = navigator.userAgent;
     const isChrome = /Chrome\//.test(ua) && !/Edg\//.test(ua) && !/OPR\//.test(ua) && !/SamsungBrowser/.test(ua) && !/FxiOS|CriOS/.test(ua);
     const isChromeIOS = /CriOS\//.test(ua);
-    if (!isChrome && !isChromeIOS) setBrowserBlocked(true);
+    if (!isChrome && !isChromeIOS) setShowChromeBanner(true);
   }, []);
+
+  const openInChrome = () => {
+    const url = window.location.href;
+    const isAndroid = /Android/.test(navigator.userAgent);
+    if (isAndroid) {
+      const intentUrl = `intent://${window.location.host}${window.location.pathname}${window.location.search}#Intent;scheme=https;package=com.android.chrome;end`;
+      window.location.href = intentUrl;
+    } else {
+      navigator.clipboard.writeText(url).then(() => toast.success("הקישור הועתק — הדבק אותו ב-Chrome")).catch(() => toast.error("לא ניתן להעתיק אוטומטית"));
+    }
+  };
 
   // form state
   const [form, setForm] = useState({
@@ -139,17 +150,6 @@ export default function BookingForm() {
 
   if (loading) return <div className="min-h-screen flex items-center justify-center">טוען...</div>;
 
-  if (browserBlocked) return (
-    <div dir="rtl" className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-primary/10 to-accent/10">
-      <Card className="p-8 text-center max-w-md">
-        <h1 className="text-2xl font-bold mb-3">יש לפתוח את הטופס בדפדפן Chrome</h1>
-        <p className="text-muted-foreground mb-4">לצורך אבטחה ותאימות מלאה, הטופס נתמך אך ורק בדפדפן Google Chrome.</p>
-        <p className="text-sm text-muted-foreground mb-4">העתק את הקישור הזה ופתח אותו ב-Chrome:</p>
-        <div className="bg-muted/40 rounded-lg p-2 text-xs break-all mb-4">{window.location.href}</div>
-        <a href="https://www.google.com/chrome/" target="_blank" rel="noreferrer" className="text-primary underline text-sm">להורדת Chrome</a>
-      </Card>
-    </div>
-  );
 
   if (error) return (
     <div dir="rtl" className="min-h-screen flex items-center justify-center p-4">
@@ -179,6 +179,25 @@ export default function BookingForm() {
           </div>
           <span className="font-bold">zimmerorder</span>
         </Link>
+
+        {showChromeBanner && (
+          <Card className="p-4 mb-4 border-amber-300 bg-amber-50">
+            <div className="flex items-start gap-3">
+              <Chrome className="w-5 h-5 text-amber-600 mt-0.5 shrink-0" />
+              <div className="flex-1">
+                <p className="text-sm font-medium text-amber-800">לחוויה הטובה ביותר, מומלץ לפתוח את הטופס ב-Chrome</p>
+                <p className="text-xs text-amber-700 mt-1">בדפדפן Chrome החתימה הדיגיטלית והאבטחה עובדות בצורה מיטבית.</p>
+              </div>
+              <Button variant="outline" size="sm" onClick={openInChrome} className="shrink-0 text-amber-700 border-amber-300 hover:bg-amber-100">
+                <Copy className="w-3.5 h-3.5 ml-1" />
+                פתח ב-Chrome
+              </Button>
+              <button onClick={() => setShowChromeBanner(false)} className="shrink-0 text-amber-600 hover:text-amber-800">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </Card>
+        )}
 
         <Card className="p-6 mb-4 text-center bg-gradient-to-br from-primary/5 to-accent/5">
           {logoUrl && <img src={logoUrl} alt="לוגו הצימר" className="w-20 h-20 object-contain mx-auto mb-3 rounded-lg bg-white p-1 border" />}
