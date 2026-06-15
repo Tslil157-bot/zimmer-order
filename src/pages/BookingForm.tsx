@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Card } from "@/components/ui/card";
 import SignaturePad from "@/components/SignaturePad";
 import { toast } from "sonner";
-import { Loader2, FileSignature, CheckCircle2, CreditCard, ShieldCheck } from "lucide-react";
+import { Loader2, FileSignature, CheckCircle2, CreditCard, ShieldCheck, Chrome, Copy, X } from "lucide-react";
 import { z } from "zod";
 
 interface LinkData { id: string; owner_id: string; active: boolean; expires_at: string | null; label: string | null; }
@@ -41,14 +41,25 @@ export default function BookingForm() {
   const [fields, setFields] = useState<Field[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
-  const [browserBlocked, setBrowserBlocked] = useState(false);
+  const [showChromeBanner, setShowChromeBanner] = useState(false);
 
   useEffect(() => {
     const ua = navigator.userAgent;
     const isChrome = /Chrome\//.test(ua) && !/Edg\//.test(ua) && !/OPR\//.test(ua) && !/SamsungBrowser/.test(ua) && !/FxiOS|CriOS/.test(ua);
     const isChromeIOS = /CriOS\//.test(ua);
-    if (!isChrome && !isChromeIOS) setBrowserBlocked(true);
+    if (!isChrome && !isChromeIOS) setShowChromeBanner(true);
   }, []);
+
+  const openInChrome = () => {
+    const url = window.location.href;
+    const isAndroid = /Android/.test(navigator.userAgent);
+    if (isAndroid) {
+      const intentUrl = `intent://${window.location.host}${window.location.pathname}${window.location.search}#Intent;scheme=https;package=com.android.chrome;end`;
+      window.location.href = intentUrl;
+    } else {
+      navigator.clipboard.writeText(url).then(() => toast.success("הקישור הועתק — הדבק אותו ב-Chrome")).catch(() => toast.error("לא ניתן להעתיק אוטומטית"));
+    }
+  };
 
   // form state
   const [form, setForm] = useState({
