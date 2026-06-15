@@ -180,6 +180,25 @@ export default function BookingForm() {
           <span className="font-bold">zimmerorder</span>
         </Link>
 
+        {showChromeBanner && (
+          <Card className="p-4 mb-4 border-amber-300 bg-amber-50">
+            <div className="flex items-start gap-3">
+              <Chrome className="w-5 h-5 text-amber-600 mt-0.5 shrink-0" />
+              <div className="flex-1">
+                <p className="text-sm font-medium text-amber-800">לחוויה הטובה ביותר, מומלץ לפתוח את הטופס ב-Chrome</p>
+                <p className="text-xs text-amber-700 mt-1">בדפדפן Chrome החתימה הדיגיטלית והאבטחה עובדות בצורה מיטבית.</p>
+              </div>
+              <Button variant="outline" size="sm" onClick={openInChrome} className="shrink-0 text-amber-700 border-amber-300 hover:bg-amber-100">
+                <Copy className="w-3.5 h-3.5 ml-1" />
+                פתח ב-Chrome
+              </Button>
+              <button onClick={() => setShowChromeBanner(false)} className="shrink-0 text-amber-600 hover:text-amber-800">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </Card>
+        )}
+
         <Card className="p-6 mb-4 text-center bg-gradient-to-br from-primary/5 to-accent/5">
           {logoUrl && <img src={logoUrl} alt="לוגו הצימר" className="w-20 h-20 object-contain mx-auto mb-3 rounded-lg bg-white p-1 border" />}
           <h1 className="text-2xl md:text-3xl font-bold mb-1">{profile?.zimmer_name || "טופס הזמנת אירוח"}</h1>
