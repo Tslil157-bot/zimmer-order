@@ -173,6 +173,7 @@ export type Database = {
           owner_name: string | null
           phone: string | null
           regulations: string | null
+          standard_fields_config: Json
           updated_at: string
           zimmer_name: string | null
         }
@@ -185,6 +186,7 @@ export type Database = {
           owner_name?: string | null
           phone?: string | null
           regulations?: string | null
+          standard_fields_config?: Json
           updated_at?: string
           zimmer_name?: string | null
         }
@@ -197,6 +199,7 @@ export type Database = {
           owner_name?: string | null
           phone?: string | null
           regulations?: string | null
+          standard_fields_config?: Json
           updated_at?: string
           zimmer_name?: string | null
         }
@@ -215,6 +218,7 @@ export type Database = {
           logo_url: string
           owner_name: string
           regulations: string
+          standard_fields_config: Json
           zimmer_name: string
         }[]
       }

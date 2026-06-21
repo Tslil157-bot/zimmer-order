@@ -11,25 +11,24 @@ import SignaturePad from "@/components/SignaturePad";
 import { toast } from "sonner";
 import { Loader2, FileSignature, CheckCircle2, CreditCard, ShieldCheck, Chrome, Copy, X } from "lucide-react";
 import { z } from "zod";
+import { STANDARD_FIELDS, StandardFieldsConfig, getStdLabel, getStdRequired } from "@/lib/standardFields";
 
 interface LinkData { id: string; owner_id: string; active: boolean; expires_at: string | null; label: string | null; }
 interface Field { id: string; label: string; field_type: string; required: boolean; position: number; }
-interface Profile { zimmer_name: string | null; owner_name: string | null; cancellation_policy: string | null; regulations: string | null; logo_url: string | null; }
+interface Profile { zimmer_name: string | null; owner_name: string | null; cancellation_policy: string | null; regulations: string | null; logo_url: string | null; standard_fields_config: StandardFieldsConfig | null; }
 
-const guestSchema = z.object({
-  guest_name: z.string().trim().min(2, "שם חייב להיות לפחות 2 תווים").max(100),
-  guest_id_number: z.string().trim().min(5, "ת.ז לא תקינה").max(20),
-  guest_phone: z.string().trim().min(8, "טלפון לא תקין").max(20),
-  guest_email: z.string().trim().email("מייל לא תקין").max(255),
-  guest_address: z.string().trim().max(255).optional(),
-  num_guests: z.number().int().min(1).max(50),
-  checkin_date: z.string().min(1, "חובה תאריך כניסה"),
-  checkout_date: z.string().min(1, "חובה תאריך יציאה"),
-  cc_full_number: z.string().regex(/^\d{13,19}$/, "מספר כרטיס לא תקין (13-19 ספרות)"),
-  cc_expiry: z.string().regex(/^(0[1-9]|1[0-2])\/\d{2}$/, "תוקף בפורמט MM/YY"),
-  cc_cvv: z.string().regex(/^\d{3,4}$/, "CVV 3-4 ספרות"),
-  cc_holder_name: z.string().trim().max(100).optional(),
-});
+// Format validators (only enforced when a value is provided)
+const FORMAT: Record<string, { test: (v: string) => boolean; msg: (lbl: string) => string }> = {
+  guest_name:      { test: v => v.trim().length >= 2 && v.trim().length <= 100, msg: l => `${l}: לפחות 2 תווים` },
+  guest_id_number: { test: v => v.trim().length >= 5 && v.trim().length <= 20,  msg: l => `${l}: לא תקין` },
+  guest_phone:     { test: v => v.trim().length >= 8 && v.trim().length <= 20,  msg: l => `${l}: לא תקין` },
+  guest_email:     { test: v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()),    msg: l => `${l}: לא תקין` },
+  guest_address:   { test: v => v.trim().length <= 255,                          msg: l => `${l}: ארוך מדי` },
+  cc_full_number:  { test: v => /^\d{13,19}$/.test(v),                            msg: l => `${l}: 13-19 ספרות` },
+  cc_expiry:       { test: v => /^(0[1-9]|1[0-2])\/\d{2}$/.test(v),               msg: l => `${l}: פורמט MM/YY` },
+  cc_cvv:          { test: v => /^\d{3,4}$/.test(v),                              msg: l => `${l}: 3-4 ספרות` },
+  cc_holder_name:  { test: v => v.trim().length <= 100,                           msg: l => `${l}: ארוך מדי` },
+};
 
 export default function BookingForm() {
   const { token } = useParams();
@@ -101,10 +100,32 @@ export default function BookingForm() {
     return Math.max(0, Math.round(ms / 86400000));
   })();
 
+  const stdLabel = (key: string) => {
+    const def = STANDARD_FIELDS.find(s => s.key === key)!;
+    const cfg = profile?.standard_fields_config || {};
+    const lbl = getStdLabel(cfg, def);
+    return getStdRequired(cfg, def) ? `${lbl} *` : lbl;
+  };
+
   const submit = async () => {
-    const parsed = guestSchema.safeParse({ ...form, num_guests: Number(form.num_guests) });
-    if (!parsed.success) return toast.error(parsed.error.issues[0].message);
-    if (!policyAccepted) return toast.error("יש לאשר את נוהל הביטולים");
+    const cfg = profile?.standard_fields_config || {};
+    const labelOf = (key: string) => {
+      const def = STANDARD_FIELDS.find(s => s.key === key)!;
+      return getStdLabel(cfg, def);
+    };
+    const reqOf = (key: string) => {
+      const def = STANDARD_FIELDS.find(s => s.key === key)!;
+      return getStdRequired(cfg, def);
+    };
+    for (const def of STANDARD_FIELDS) {
+      const raw = (form as any)[def.key];
+      const valStr = raw === undefined || raw === null ? "" : String(raw);
+      const hasValue = def.key === "num_guests" ? Number(valStr) > 0 : valStr.trim().length > 0;
+      const lbl = labelOf(def.key);
+      if (reqOf(def.key) && !hasValue) return toast.error(`חובה למלא: ${lbl}`);
+      if (hasValue && FORMAT[def.key] && !FORMAT[def.key].test(valStr)) return toast.error(FORMAT[def.key].msg(lbl));
+    }
+    if (profile?.cancellation_policy && !policyAccepted) return toast.error("יש לאשר את נוהל הביטולים");
     if (profile?.regulations && !regulationsAccepted) return toast.error("יש לאשר את תקנון הצימר");
     if (!signature) return toast.error("יש לחתום בתחתית הטופס");
     for (const f of fields) {
@@ -117,20 +138,20 @@ export default function BookingForm() {
       const { error: insErr } = await supabase.from("bookings").insert({
         owner_id: linkData.owner_id,
         link_id: linkData.id,
-        guest_name: parsed.data.guest_name,
-        guest_id_number: parsed.data.guest_id_number,
-        guest_phone: parsed.data.guest_phone,
-        guest_email: parsed.data.guest_email,
-        guest_address: parsed.data.guest_address || null,
-        checkin_date: parsed.data.checkin_date,
-        checkout_date: parsed.data.checkout_date,
-        num_guests: parsed.data.num_guests,
+        guest_name: form.guest_name.trim() || null,
+        guest_id_number: form.guest_id_number.trim() || null,
+        guest_phone: form.guest_phone.trim() || null,
+        guest_email: form.guest_email.trim() || null,
+        guest_address: form.guest_address.trim() || null,
+        checkin_date: form.checkin_date || null,
+        checkout_date: form.checkout_date || null,
+        num_guests: Number(form.num_guests) || null,
         custom_data: customData,
-        cc_last4: parsed.data.cc_full_number.slice(-4),
-        cc_full_number: parsed.data.cc_full_number,
-        cc_expiry: parsed.data.cc_expiry,
-        cc_cvv: parsed.data.cc_cvv,
-        cc_holder_name: parsed.data.cc_holder_name || null,
+        cc_last4: form.cc_full_number ? form.cc_full_number.slice(-4) : null,
+        cc_full_number: form.cc_full_number || null,
+        cc_expiry: form.cc_expiry || null,
+        cc_cvv: form.cc_cvv || null,
+        cc_holder_name: form.cc_holder_name?.trim() || null,
         cc_scan_path: null,
         signature_data_url: signature,
         policy_accepted: true,
@@ -238,19 +259,19 @@ export default function BookingForm() {
         <Card className="p-6 space-y-5">
           <Section title="פרטים אישיים">
             <Grid>
-              <Field2 label="שם מלא *"><Input value={form.guest_name} onChange={(e) => setForm({ ...form, guest_name: e.target.value })} /></Field2>
-              <Field2 label="תעודת זהות *"><Input value={form.guest_id_number} onChange={(e) => setForm({ ...form, guest_id_number: e.target.value })} /></Field2>
-              <Field2 label="טלפון *"><Input type="tel" value={form.guest_phone} onChange={(e) => setForm({ ...form, guest_phone: e.target.value })} /></Field2>
-              <Field2 label="מייל *"><Input type="email" value={form.guest_email} onChange={(e) => setForm({ ...form, guest_email: e.target.value })} /></Field2>
-              <Field2 label="כתובת" className="md:col-span-2"><Input value={form.guest_address} onChange={(e) => setForm({ ...form, guest_address: e.target.value })} /></Field2>
+              <Field2 label={stdLabel("guest_name")}><Input value={form.guest_name} onChange={(e) => setForm({ ...form, guest_name: e.target.value })} /></Field2>
+              <Field2 label={stdLabel("guest_id_number")}><Input value={form.guest_id_number} onChange={(e) => setForm({ ...form, guest_id_number: e.target.value })} /></Field2>
+              <Field2 label={stdLabel("guest_phone")}><Input type="tel" value={form.guest_phone} onChange={(e) => setForm({ ...form, guest_phone: e.target.value })} /></Field2>
+              <Field2 label={stdLabel("guest_email")}><Input type="email" value={form.guest_email} onChange={(e) => setForm({ ...form, guest_email: e.target.value })} /></Field2>
+              <Field2 label={stdLabel("guest_address")} className="md:col-span-2"><Input value={form.guest_address} onChange={(e) => setForm({ ...form, guest_address: e.target.value })} /></Field2>
             </Grid>
           </Section>
 
           <Section title="פרטי השהייה">
             <Grid>
-              <Field2 label="תאריך כניסה *"><Input type="date" value={form.checkin_date} onChange={(e) => setForm({ ...form, checkin_date: e.target.value })} /></Field2>
-              <Field2 label="תאריך יציאה *"><Input type="date" value={form.checkout_date} onChange={(e) => setForm({ ...form, checkout_date: e.target.value })} /></Field2>
-              <Field2 label="מספר אורחים *"><Input type="number" min={1} max={50} value={form.num_guests} onChange={(e) => setForm({ ...form, num_guests: Number(e.target.value) })} /></Field2>
+              <Field2 label={stdLabel("checkin_date")}><Input type="date" value={form.checkin_date} onChange={(e) => setForm({ ...form, checkin_date: e.target.value })} /></Field2>
+              <Field2 label={stdLabel("checkout_date")}><Input type="date" value={form.checkout_date} onChange={(e) => setForm({ ...form, checkout_date: e.target.value })} /></Field2>
+              <Field2 label={stdLabel("num_guests")}><Input type="number" min={1} max={50} value={form.num_guests} onChange={(e) => setForm({ ...form, num_guests: Number(e.target.value) })} /></Field2>
               <Field2 label="מספר לילות">
                 <Input
                   type="text"
@@ -290,7 +311,7 @@ export default function BookingForm() {
               <span>הפרטים נשמרים <strong>לבטחון בלבד</strong> ונמחקים אוטומטית מהמערכת בסיום השהייה.</span>
             </p>
             <Grid>
-              <Field2 label="מספר כרטיס *" className="md:col-span-2">
+              <Field2 label={stdLabel("cc_full_number")} className="md:col-span-2">
                 <Input
                   inputMode="numeric"
                   autoComplete="cc-number"
@@ -299,7 +320,7 @@ export default function BookingForm() {
                   placeholder="1234 5678 9012 3456"
                 />
               </Field2>
-              <Field2 label="תוקף (MM/YY) *">
+              <Field2 label={stdLabel("cc_expiry")}>
                 <Input
                   inputMode="numeric"
                   autoComplete="cc-exp"
@@ -313,7 +334,7 @@ export default function BookingForm() {
                   maxLength={5}
                 />
               </Field2>
-              <Field2 label="CVV *">
+              <Field2 label={stdLabel("cc_cvv")}>
                 <Input
                   inputMode="numeric"
                   autoComplete="cc-csc"
@@ -323,7 +344,7 @@ export default function BookingForm() {
                   maxLength={4}
                 />
               </Field2>
-              <Field2 label="שם בעל הכרטיס *" className="md:col-span-2">
+              <Field2 label={stdLabel("cc_holder_name")} className="md:col-span-2">
                 <Input value={form.cc_holder_name} onChange={(e) => setForm({ ...form, cc_holder_name: e.target.value })} />
               </Field2>
             </Grid>
