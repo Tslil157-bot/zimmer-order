@@ -50,10 +50,10 @@ export default function ChromeRecommendation() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
           <div className="mt-0.5 shrink-0 rounded-full bg-secondary/20 p-2">
-            <Chrome className="h-5 w-5 text-secondary-foreground" />
+            <Chrome className="h-5 w-5 text-primary" />
           </div>
           <div>
-            <p className="font-semibold text-secondary-foreground">
+            <p className="font-semibold text-foreground">
               מומלץ לפתוח את הדשבורד ב-Chrome
             </p>
             <p className="text-sm text-muted-foreground">
