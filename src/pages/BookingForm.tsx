@@ -11,10 +11,10 @@ import SignaturePad from "@/components/SignaturePad";
 import { toast } from "sonner";
 import { Loader2, FileSignature, CheckCircle2, CreditCard, ShieldCheck, Chrome, Copy, X } from "lucide-react";
 import { z } from "zod";
-import { STANDARD_FIELDS, StandardFieldsConfig, getStdLabel, getStdRequired } from "@/lib/standardFields";
+import { STANDARD_FIELDS, StandardFieldsConfig, getStdLabel, getStdRequired, isStdHidden } from "@/lib/standardFields";
 
 interface LinkData { id: string; owner_id: string; active: boolean; expires_at: string | null; label: string | null; }
-interface Field { id: string; label: string; field_type: string; required: boolean; position: number; }
+interface Field { id: string; label: string; field_type: string; required: boolean; position: number; field_group?: string; }
 interface Profile { zimmer_name: string | null; owner_name: string | null; cancellation_policy: string | null; regulations: string | null; logo_url: string | null; standard_fields_config: StandardFieldsConfig | null; }
 
 // Format validators (only enforced when a value is provided)
@@ -118,6 +118,7 @@ export default function BookingForm() {
       return getStdRequired(cfg, def);
     };
     for (const def of STANDARD_FIELDS) {
+      if (isStdHidden(cfg, def)) continue;
       const raw = (form as any)[def.key];
       const valStr = raw === undefined || raw === null ? "" : String(raw);
       const hasValue = def.key === "num_guests" ? Number(valStr) > 0 : valStr.trim().length > 0;
@@ -170,6 +171,34 @@ export default function BookingForm() {
   };
 
   if (loading) return <div className="min-h-screen flex items-center justify-center">טוען...</div>;
+
+  const cfg = profile?.standard_fields_config || {};
+  const showStd = (key: string) => {
+    const def = STANDARD_FIELDS.find(s => s.key === key);
+    return def ? !isStdHidden(cfg, def) : true;
+  };
+  const customIn = (g: string) => fields.filter(f => (f.field_group || "extra") === g);
+  const renderCustom = (f: Field) => (
+    <Field2 key={f.id} label={`${f.label}${f.required ? " *" : ""}`} className={f.field_type === "textarea" ? "md:col-span-2" : ""}>
+      {f.field_type === "textarea" ? (
+        <Textarea value={customData[f.label] || ""} onChange={(e) => setCustomData({ ...customData, [f.label]: e.target.value })} />
+      ) : f.field_type === "checkbox" ? (
+        <div className="flex items-center gap-2 mt-1">
+          <Checkbox checked={!!customData[f.label]} onCheckedChange={(c) => setCustomData({ ...customData, [f.label]: !!c })} />
+          <span className="text-sm">אני מאשר</span>
+        </div>
+      ) : (
+        <Input type={f.field_type === "number" ? "number" : "text"} value={customData[f.label] || ""} onChange={(e) => setCustomData({ ...customData, [f.label]: e.target.value })} />
+      )}
+    </Field2>
+  );
+  const personalCustom = customIn("personal");
+  const stayCustom = customIn("stay");
+  const creditCustom = customIn("credit");
+  const extraCustom = customIn("extra");
+  const hasPersonal = ["guest_name","guest_id_number","guest_phone","guest_email","guest_address"].some(showStd) || personalCustom.length > 0;
+  const hasStay = ["checkin_date","checkout_date","num_guests"].some(showStd) || stayCustom.length > 0;
+  const hasCredit = ["cc_full_number","cc_expiry","cc_cvv","cc_holder_name"].some(showStd) || creditCustom.length > 0;
 
 
   if (error) return (
@@ -257,98 +286,102 @@ export default function BookingForm() {
         </Card>
 
         <Card className="p-6 space-y-5">
-          <Section title="פרטים אישיים">
-            <Grid>
-              <Field2 label={stdLabel("guest_name")}><Input value={form.guest_name} onChange={(e) => setForm({ ...form, guest_name: e.target.value })} /></Field2>
-              <Field2 label={stdLabel("guest_id_number")}><Input value={form.guest_id_number} onChange={(e) => setForm({ ...form, guest_id_number: e.target.value })} /></Field2>
-              <Field2 label={stdLabel("guest_phone")}><Input type="tel" value={form.guest_phone} onChange={(e) => setForm({ ...form, guest_phone: e.target.value })} /></Field2>
-              <Field2 label={stdLabel("guest_email")}><Input type="email" value={form.guest_email} onChange={(e) => setForm({ ...form, guest_email: e.target.value })} /></Field2>
-              <Field2 label={stdLabel("guest_address")} className="md:col-span-2"><Input value={form.guest_address} onChange={(e) => setForm({ ...form, guest_address: e.target.value })} /></Field2>
-            </Grid>
-          </Section>
-
-          <Section title="פרטי השהייה">
-            <Grid>
-              <Field2 label={stdLabel("checkin_date")}><Input type="date" value={form.checkin_date} onChange={(e) => setForm({ ...form, checkin_date: e.target.value })} /></Field2>
-              <Field2 label={stdLabel("checkout_date")}><Input type="date" value={form.checkout_date} onChange={(e) => setForm({ ...form, checkout_date: e.target.value })} /></Field2>
-              <Field2 label={stdLabel("num_guests")}><Input type="number" min={1} max={50} value={form.num_guests} onChange={(e) => setForm({ ...form, num_guests: Number(e.target.value) })} /></Field2>
-              <Field2 label="מספר לילות">
-                <Input
-                  type="text"
-                  value={numNights > 0 ? `${numNights} לילות` : ""}
-                  readOnly
-                  placeholder="יחושב לפי תאריכים"
-                  className="bg-muted/40"
-                />
-              </Field2>
-            </Grid>
-          </Section>
-
-          {fields.length > 0 && (
-            <Section title="פרטים נוספים">
+          {hasPersonal && (
+            <Section title="פרטים אישיים">
               <Grid>
-                {fields.map((f) => (
-                  <Field2 key={f.id} label={`${f.label}${f.required ? " *" : ""}`} className={f.field_type === "textarea" ? "md:col-span-2" : ""}>
-                    {f.field_type === "textarea" ? (
-                      <Textarea value={customData[f.label] || ""} onChange={(e) => setCustomData({ ...customData, [f.label]: e.target.value })} />
-                    ) : f.field_type === "checkbox" ? (
-                      <div className="flex items-center gap-2 mt-1">
-                        <Checkbox checked={!!customData[f.label]} onCheckedChange={(c) => setCustomData({ ...customData, [f.label]: !!c })} />
-                        <span className="text-sm">אני מאשר</span>
-                      </div>
-                    ) : (
-                      <Input type={f.field_type === "number" ? "number" : "text"} value={customData[f.label] || ""} onChange={(e) => setCustomData({ ...customData, [f.label]: e.target.value })} />
-                    )}
-                  </Field2>
-                ))}
+                {showStd("guest_name") && <Field2 label={stdLabel("guest_name")}><Input value={form.guest_name} onChange={(e) => setForm({ ...form, guest_name: e.target.value })} /></Field2>}
+                {showStd("guest_id_number") && <Field2 label={stdLabel("guest_id_number")}><Input value={form.guest_id_number} onChange={(e) => setForm({ ...form, guest_id_number: e.target.value })} /></Field2>}
+                {showStd("guest_phone") && <Field2 label={stdLabel("guest_phone")}><Input type="tel" value={form.guest_phone} onChange={(e) => setForm({ ...form, guest_phone: e.target.value })} /></Field2>}
+                {showStd("guest_email") && <Field2 label={stdLabel("guest_email")}><Input type="email" value={form.guest_email} onChange={(e) => setForm({ ...form, guest_email: e.target.value })} /></Field2>}
+                {showStd("guest_address") && <Field2 label={stdLabel("guest_address")} className="md:col-span-2"><Input value={form.guest_address} onChange={(e) => setForm({ ...form, guest_address: e.target.value })} /></Field2>}
+                {personalCustom.map(renderCustom)}
               </Grid>
             </Section>
           )}
 
-          <Section title="פרטי כרטיס אשראי (לבטחון בלבד)">
-            <p className="text-xs text-muted-foreground mb-3 flex items-start gap-2">
-              <ShieldCheck className="w-4 h-4 mt-0.5 shrink-0 text-primary" />
-              <span>הפרטים נשמרים <strong>לבטחון בלבד</strong> ונמחקים אוטומטית מהמערכת בסיום השהייה.</span>
-            </p>
-            <Grid>
-              <Field2 label={stdLabel("cc_full_number")} className="md:col-span-2">
-                <Input
-                  inputMode="numeric"
-                  autoComplete="cc-number"
-                  value={form.cc_full_number}
-                  onChange={(e) => setForm({ ...form, cc_full_number: e.target.value.replace(/\D/g, "").slice(0, 19) })}
-                  placeholder="1234 5678 9012 3456"
-                />
-              </Field2>
-              <Field2 label={stdLabel("cc_expiry")}>
-                <Input
-                  inputMode="numeric"
-                  autoComplete="cc-exp"
-                  value={form.cc_expiry}
-                  onChange={(e) => {
-                    let v = e.target.value.replace(/\D/g, "").slice(0, 4);
-                    if (v.length >= 3) v = v.slice(0, 2) + "/" + v.slice(2);
-                    setForm({ ...form, cc_expiry: v });
-                  }}
-                  placeholder="12/27"
-                  maxLength={5}
-                />
-              </Field2>
-              <Field2 label={stdLabel("cc_cvv")}>
-                <Input
-                  inputMode="numeric"
-                  autoComplete="cc-csc"
-                  value={form.cc_cvv}
-                  onChange={(e) => setForm({ ...form, cc_cvv: e.target.value.replace(/\D/g, "").slice(0, 4) })}
-                  placeholder="123"
-                  maxLength={4}
-                />
-              </Field2>
-              <Field2 label={stdLabel("cc_holder_name")} className="md:col-span-2">
-                <Input value={form.cc_holder_name} onChange={(e) => setForm({ ...form, cc_holder_name: e.target.value })} />
-              </Field2>
-            </Grid>
-          </Section>
+          {hasStay && (
+            <Section title="פרטי השהייה">
+              <Grid>
+                {showStd("checkin_date") && <Field2 label={stdLabel("checkin_date")}><Input type="date" value={form.checkin_date} onChange={(e) => setForm({ ...form, checkin_date: e.target.value })} /></Field2>}
+                {showStd("checkout_date") && <Field2 label={stdLabel("checkout_date")}><Input type="date" value={form.checkout_date} onChange={(e) => setForm({ ...form, checkout_date: e.target.value })} /></Field2>}
+                {showStd("num_guests") && <Field2 label={stdLabel("num_guests")}><Input type="number" min={1} max={50} value={form.num_guests} onChange={(e) => setForm({ ...form, num_guests: Number(e.target.value) })} /></Field2>}
+                {showStd("checkin_date") && showStd("checkout_date") && (
+                  <Field2 label="מספר לילות">
+                    <Input
+                      type="text"
+                      value={numNights > 0 ? `${numNights} לילות` : ""}
+                      readOnly
+                      placeholder="יחושב לפי תאריכים"
+                      className="bg-muted/40"
+                    />
+                  </Field2>
+                )}
+                {stayCustom.map(renderCustom)}
+              </Grid>
+            </Section>
+          )}
+
+          {hasCredit && (
+            <Section title="פרטי כרטיס אשראי (לבטחון בלבד)">
+              <p className="text-xs text-muted-foreground mb-3 flex items-start gap-2">
+                <ShieldCheck className="w-4 h-4 mt-0.5 shrink-0 text-primary" />
+                <span>הפרטים נשמרים <strong>לבטחון בלבד</strong> ונמחקים אוטומטית מהמערכת בסיום השהייה.</span>
+              </p>
+              <Grid>
+                {showStd("cc_full_number") && (
+                  <Field2 label={stdLabel("cc_full_number")} className="md:col-span-2">
+                    <Input
+                      inputMode="numeric"
+                      autoComplete="cc-number"
+                      value={form.cc_full_number}
+                      onChange={(e) => setForm({ ...form, cc_full_number: e.target.value.replace(/\D/g, "").slice(0, 19) })}
+                      placeholder="1234 5678 9012 3456"
+                    />
+                  </Field2>
+                )}
+                {showStd("cc_expiry") && (
+                  <Field2 label={stdLabel("cc_expiry")}>
+                    <Input
+                      inputMode="numeric"
+                      autoComplete="cc-exp"
+                      value={form.cc_expiry}
+                      onChange={(e) => {
+                        let v = e.target.value.replace(/\D/g, "").slice(0, 4);
+                        if (v.length >= 3) v = v.slice(0, 2) + "/" + v.slice(2);
+                        setForm({ ...form, cc_expiry: v });
+                      }}
+                      placeholder="12/27"
+                      maxLength={5}
+                    />
+                  </Field2>
+                )}
+                {showStd("cc_cvv") && (
+                  <Field2 label={stdLabel("cc_cvv")}>
+                    <Input
+                      inputMode="numeric"
+                      autoComplete="cc-csc"
+                      value={form.cc_cvv}
+                      onChange={(e) => setForm({ ...form, cc_cvv: e.target.value.replace(/\D/g, "").slice(0, 4) })}
+                      placeholder="123"
+                      maxLength={4}
+                    />
+                  </Field2>
+                )}
+                {showStd("cc_holder_name") && (
+                  <Field2 label={stdLabel("cc_holder_name")} className="md:col-span-2">
+                    <Input value={form.cc_holder_name} onChange={(e) => setForm({ ...form, cc_holder_name: e.target.value })} />
+                  </Field2>
+                )}
+                {creditCustom.map(renderCustom)}
+              </Grid>
+            </Section>
+          )}
+
+          {extraCustom.length > 0 && (
+            <Section title="פרטים נוספים">
+              <Grid>{extraCustom.map(renderCustom)}</Grid>
+            </Section>
+          )}
 
           {profile?.cancellation_policy && (
             <Section title="נוהל ביטולים">
