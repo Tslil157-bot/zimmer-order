@@ -10,6 +10,7 @@ import ProfileTab from "@/components/dashboard/ProfileTab";
 import FormBuilderTab from "@/components/dashboard/FormBuilderTab";
 import LinksTab from "@/components/dashboard/LinksTab";
 import BookingsTab from "@/components/dashboard/BookingsTab";
+import InstallAppButton from "@/components/InstallAppButton";
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -48,6 +49,7 @@ export default function Dashboard() {
           </Link>
           <div className="flex items-center gap-3">
             <span className="text-sm text-muted-foreground hidden sm:inline">{user.email}</span>
+            <InstallAppButton />
             <Button variant="ghost" size="sm" onClick={signOut}>
               <LogOut className="w-4 h-4 ml-1" /> התנתק
             </Button>
