@@ -136,6 +136,7 @@ export type Database = {
       form_fields: {
         Row: {
           created_at: string
+          field_group: string
           field_type: string
           id: string
           label: string
@@ -145,6 +146,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          field_group?: string
           field_type?: string
           id?: string
           label: string
@@ -154,6 +156,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          field_group?: string
           field_type?: string
           id?: string
           label?: string
