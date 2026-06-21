@@ -59,6 +59,7 @@ export default function Dashboard() {
       </header>
       <main className="container mx-auto px-4 py-6 max-w-5xl">
         <h1 className="text-2xl md:text-3xl font-bold mb-6">הדשבורד שלי</h1>
+        <ChromeRecommendation />
         <Tabs defaultValue="links" className="w-full">
           <TabsList className="grid grid-cols-4 w-full mb-6">
             <TabsTrigger value="links">הטופס שלי</TabsTrigger>
