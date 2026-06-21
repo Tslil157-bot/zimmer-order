@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Smartphone } from "lucide-react";
+import { Smartphone, Chrome } from "lucide-react";
 import { toast } from "sonner";
 
 interface BIPEvent extends Event {
@@ -12,8 +12,10 @@ export default function InstallAppButton({ className = "" }: { className?: strin
   const [deferred, setDeferred] = useState<BIPEvent | null>(null);
   const [installed, setInstalled] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
+  const [isSamsungInternet, setIsSamsungInternet] = useState(false);
   const [showIOSHelp, setShowIOSHelp] = useState(false);
   const [showAndroidHelp, setShowAndroidHelp] = useState(false);
+  const [showSamsungWarning, setShowSamsungWarning] = useState(false);
   const [inPreview, setInPreview] = useState(false);
 
   useEffect(() => {
@@ -21,10 +23,12 @@ export default function InstallAppButton({ className = "" }: { className?: strin
     const iOS = /iPad|iPhone|iPod/.test(ua) && !(window as any).MSStream;
     setIsIOS(iOS);
 
+    const samsungInternet = /SamsungBrowser\//i.test(ua);
+    setIsSamsungInternet(samsungInternet);
+
     const isStandalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as any).standalone === true;
     if (isStandalone) setInstalled(true);
 
-    // Detect Lovable preview / iframe — install never works there
     const host = window.location.hostname;
     const inIframe = window.self !== window.top;
     const isPreview =
@@ -35,16 +39,15 @@ export default function InstallAppButton({ className = "" }: { className?: strin
       host.endsWith(".lovableproject-dev.com");
     setInPreview(isPreview);
 
-    // Register SW only in production (not preview/dev) — required for Chrome install prompt
-    if (!isPreview && "serviceWorker" in navigator && window.location.protocol === "https:") {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
-    }
-
     const onPrompt = (e: Event) => {
       e.preventDefault();
       setDeferred(e as BIPEvent);
     };
-    const onInstalled = () => { setInstalled(true); setDeferred(null); toast.success("האפליקציה הותקנה!"); };
+    const onInstalled = () => {
+      setInstalled(true);
+      setDeferred(null);
+      toast.success("האפליקציה הותקנה!");
+    };
 
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
@@ -61,6 +64,12 @@ export default function InstallAppButton({ className = "" }: { className?: strin
       toast.info("התקנה אפשרית רק באתר המפורסם — פתח את zimmer-glow-up.lovable.app בדפדפן");
       return;
     }
+
+    if (isSamsungInternet) {
+      setShowSamsungWarning(true);
+      return;
+    }
+
     if (deferred) {
       await deferred.prompt();
       const { outcome } = await deferred.userChoice;
@@ -68,10 +77,12 @@ export default function InstallAppButton({ className = "" }: { className?: strin
       setDeferred(null);
       return;
     }
+
     if (isIOS) {
       setShowIOSHelp(true);
       return;
     }
+
     setShowAndroidHelp(true);
   };
 
@@ -102,12 +113,38 @@ export default function InstallAppButton({ className = "" }: { className?: strin
           <div dir="rtl" className="bg-card rounded-xl p-6 max-w-sm w-full shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <h3 className="font-bold text-lg mb-3">התקנה ב-Android / מחשב</h3>
             <ol className="space-y-2 text-sm list-decimal pr-5">
-              <li>הקש על תפריט הדפדפן (שלוש נקודות בפינה)</li>
-              <li>בחר <strong>"התקן אפליקציה"</strong> או <strong>"הוסף למסך הבית"</strong></li>
-              <li>אשר את ההתקנה</li>
+              <li>פתחו את הדף בדפדפן <strong>Chrome</strong></li>
+              <li>הקשו על תפריט הדפדפן (שלוש נקודות בפינה)</li>
+              <li>בחרו <strong>"התקן אפליקציה"</strong> או <strong>"הוסף למסך הבית"</strong></li>
+              <li>אשרו את ההתקנה</li>
             </ol>
-            <p className="text-xs text-muted-foreground mt-3">אם האפשרות לא מופיעה — רענן את הדף וגלוש מספר שניות, או נסה דפדפן Chrome.</p>
+            <p className="text-xs text-muted-foreground mt-3">
+              אם מופיעה התרעה על "גרסת Android ישנה" — זו בעיה מוכרת בדפדפן Samsung Internet ב-Android 14 ומעלה. הפתרון: התקינו דרך Chrome.
+            </p>
             <Button className="w-full mt-4" onClick={() => setShowAndroidHelp(false)}>הבנתי</Button>
+          </div>
+        </div>
+      )}
+
+      {showSamsungWarning && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-4" onClick={() => setShowSamsungWarning(false)}>
+          <div dir="rtl" className="bg-card rounded-xl p-6 max-w-sm w-full shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-2 mb-3">
+              <Chrome className="w-6 h-6 text-blue-500" />
+              <h3 className="font-bold text-lg">המלצה: התקינו דרך Chrome</h3>
+            </div>
+            <p className="text-sm text-muted-foreground mb-4">
+              ב-Android 14 ומעלה, דפדפן Samsung Internet יוצר קובץ התקנה עם גרסת Android ישנה — ולכן מופיעה ההתרעה "יכולה לסכן את המכשיר".
+            </p>
+            <p className="text-sm mb-4">
+              כדי להימנע מההתרעה:
+            </p>
+            <ol className="space-y-2 text-sm list-decimal pr-5 mb-4">
+              <li>פתחו את אותו כתובת בדפדפן <strong>Chrome</strong></li>
+              <li>לחצו על התקן אפליקציה</li>
+              <li>אשרו את ההתקנה</li>
+            </ol>
+            <Button className="w-full" onClick={() => setShowSamsungWarning(false)}>הבנתי</Button>
           </div>
         </div>
       )}
