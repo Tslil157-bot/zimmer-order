@@ -7,6 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { Trash2, Plus, Pencil, Check, X } from "lucide-react";
+import { STANDARD_FIELDS, GROUP_LABEL, StandardFieldsConfig, getStdLabel, getStdRequired } from "@/lib/standardFields";
 
 interface Field {
   id: string;
@@ -35,10 +36,43 @@ export default function FormBuilderTab({ userId }: { userId: string }) {
   const [editType, setEditType] = useState("text");
   const [editRequired, setEditRequired] = useState(false);
 
+  const [stdCfg, setStdCfg] = useState<StandardFieldsConfig>({});
+  const [stdEditingKey, setStdEditingKey] = useState<string | null>(null);
+  const [stdEditLabel, setStdEditLabel] = useState("");
+
   const load = async () => {
-    const { data } = await supabase.from("form_fields").select("*").eq("owner_id", userId).order("position");
+    const [{ data }, { data: prof }] = await Promise.all([
+      supabase.from("form_fields").select("*").eq("owner_id", userId).order("position"),
+      supabase.from("profiles").select("standard_fields_config").eq("id", userId).maybeSingle(),
+    ]);
     setFields((data || []) as Field[]);
+    setStdCfg(((prof as any)?.standard_fields_config || {}) as StandardFieldsConfig);
     setLoading(false);
+  };
+
+  const saveStdCfg = async (next: StandardFieldsConfig) => {
+    setStdCfg(next);
+    const { error } = await supabase.from("profiles").update({ standard_fields_config: next as any }).eq("id", userId);
+    if (error) toast.error(error.message);
+  };
+
+  const toggleStdRequired = (key: string, def: boolean) => {
+    const current = stdCfg[key]?.required ?? def;
+    const next: StandardFieldsConfig = { ...stdCfg, [key]: { ...stdCfg[key], required: !current } };
+    saveStdCfg(next);
+  };
+
+  const startStdEdit = (key: string, currentLabel: string) => {
+    setStdEditingKey(key);
+    setStdEditLabel(currentLabel);
+  };
+  const saveStdEdit = (key: string, defaultLabel: string) => {
+    const lbl = stdEditLabel.trim();
+    const next: StandardFieldsConfig = { ...stdCfg, [key]: { ...stdCfg[key], label: lbl && lbl !== defaultLabel ? lbl : undefined } };
+    if (!next[key]?.label && next[key]?.required === undefined) delete next[key];
+    saveStdCfg(next);
+    setStdEditingKey(null);
+    toast.success("עודכן");
   };
 
   useEffect(() => { load(); }, [userId]);
@@ -99,7 +133,54 @@ export default function FormBuilderTab({ userId }: { userId: string }) {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-bold mb-1">שדות מותאמים אישית</h2>
+        <h2 className="text-xl font-bold mb-1">שדות הטופס</h2>
+        <p className="text-sm text-muted-foreground">כל השדות שמופיעים בטופס שהלקוח ממלא. ניתן לערוך תווית ולקבוע אם השדה חובה.</p>
+      </div>
+
+      {(["personal","stay","credit"] as const).map((g) => (
+        <div key={g} className="space-y-2">
+          <h3 className="font-semibold text-sm text-muted-foreground">{GROUP_LABEL[g]}</h3>
+          {STANDARD_FIELDS.filter(f => f.group === g).map((f) => {
+            const label = getStdLabel(stdCfg, f);
+            const required = getStdRequired(stdCfg, f);
+            const isEditing = stdEditingKey === f.key;
+            return (
+              <div key={f.key} className="p-3 border rounded-lg bg-card">
+                {isEditing ? (
+                  <div className="flex items-center gap-2">
+                    <Input value={stdEditLabel} onChange={(e) => setStdEditLabel(e.target.value)} maxLength={80} />
+                    <Button size="sm" onClick={() => saveStdEdit(f.key, f.defaultLabel)}>
+                      <Check className="w-4 h-4" />
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => setStdEditingKey(null)}>
+                      <X className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex-1 min-w-0">
+                      <div className="font-medium truncate">{label}</div>
+                      <div className="text-xs text-muted-foreground">שדה סטנדרטי · {f.key}</div>
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <div className="flex items-center gap-2">
+                        <Switch checked={required} onCheckedChange={() => toggleStdRequired(f.key, f.defaultRequired)} id={`std-req-${f.key}`} />
+                        <Label htmlFor={`std-req-${f.key}`} className="text-xs">חובה</Label>
+                      </div>
+                      <Button variant="ghost" size="icon" onClick={() => startStdEdit(f.key, label)}>
+                        <Pencil className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ))}
+
+      <div>
+        <h2 className="text-xl font-bold mb-1 mt-4">שדות מותאמים אישית</h2>
         <p className="text-sm text-muted-foreground">הוסף, ערוך ומחק שדות שהלקוח ימלא (מעבר לפרטים הסטנדרטיים)</p>
       </div>
 
