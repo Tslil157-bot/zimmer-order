@@ -61,7 +61,7 @@ export default function InstallAppButton({ className = "" }: { className?: strin
 
   const handleClick = async () => {
     if (inPreview) {
-      toast.info("התקנה אפשרית רק באתר המפורסם — פתח את zimmer-glow-up.lovable.app בדפדפן");
+      toast.info("התקנה אפשרית רק באתר המפורסם — פתח את האתר בדפדפן רגיל בטלפון");
       return;
     }
 
