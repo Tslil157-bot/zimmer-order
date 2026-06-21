@@ -30,7 +30,7 @@ export default function BookingsTab({ userId }: { userId: string }) {
   const [scanUrl, setScanUrl] = useState<string | null>(null);
 
   const load = async () => {
-    const { data } = await supabase.from("bookings").select("*").eq("owner_id", userId).order("created_at", { ascending: false });
+    const { data } = await supabase.from("bookings").select("*").eq("owner_id", userId).order("checkin_date", { ascending: false });
     setBookings((data || []) as Booking[]);
     setLoading(false);
   };
@@ -65,17 +65,35 @@ export default function BookingsTab({ userId }: { userId: string }) {
 
   if (loading) return <div>טוען...</div>;
 
+  const HE_MONTHS = ["ינואר","פברואר","מרץ","אפריל","מאי","יוני","יולי","אוגוסט","ספטמבר","אוקטובר","נובמבר","דצמבר"];
+  const groups: { key: string; label: string; items: Booking[] }[] = [];
+  const map = new Map<string, Booking[]>();
+  for (const b of bookings) {
+    const d = new Date(b.checkin_date);
+    const key = `${d.getFullYear()}-${d.getMonth()}`;
+    if (!map.has(key)) {
+      map.set(key, []);
+      groups.push({ key, label: `${HE_MONTHS[d.getMonth()]} ${d.getFullYear()}`, items: map.get(key)! });
+    }
+    map.get(key)!.push(b);
+  }
+
   return (
     <div className="space-y-4">
       <div>
         <h2 className="text-xl font-bold mb-1">הזמנות שהתקבלו</h2>
-        <p className="text-sm text-muted-foreground">כאן יופיעו כל הטפסים החתומים מהלקוחות</p>
+        <p className="text-sm text-muted-foreground">מסודרות לפי חודש הכניסה</p>
       </div>
 
       {bookings.length === 0 && <p className="text-sm text-muted-foreground">עדיין לא התקבלו הזמנות.</p>}
-      <div className="space-y-2">
-        {bookings.map((b) => (
-          <div key={b.id} className="p-3 border rounded-lg bg-muted/30 flex items-center justify-between gap-3 flex-wrap">
+      <div className="space-y-6">
+        {groups.map((g) => (
+          <div key={g.key} className="space-y-2">
+            <h3 className="text-sm font-bold text-primary sticky top-0 bg-background/80 backdrop-blur py-1 border-b">
+              {g.label} <span className="text-muted-foreground font-normal">({g.items.length})</span>
+            </h3>
+            {g.items.map((b) => (
+              <div key={b.id} className="p-3 border rounded-lg bg-muted/30 flex items-center justify-between gap-3 flex-wrap">
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-semibold">{b.guest_name}</span>
@@ -101,6 +119,8 @@ export default function BookingsTab({ userId }: { userId: string }) {
               <Button variant="outline" size="sm" onClick={() => view(b)}><Eye className="w-4 h-4 ml-1" />צפה</Button>
               <Button variant="ghost" size="icon" onClick={() => remove(b.id)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
             </div>
+              </div>
+            ))}
           </div>
         ))}
       </div>
