@@ -109,8 +109,8 @@ export default function InstallAppButton({ className = "" }: { className?: strin
       </Button>
 
       {showIOSHelp && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-4" onClick={() => setShowIOSHelp(false)}>
-          <div dir="rtl" className="bg-card rounded-xl p-6 max-w-sm w-full shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto" onClick={() => setShowIOSHelp(false)}>
+          <div dir="rtl" className="bg-card rounded-xl p-6 max-w-sm w-full shadow-2xl max-h-[85vh] overflow-y-auto my-auto" onClick={(e) => e.stopPropagation()}>
             <h3 className="font-bold text-lg mb-3">התקנה ב-iPhone</h3>
             <ol className="space-y-2 text-sm list-decimal pr-5">
               <li>פתח את הדף בדפדפן <strong>Safari</strong></li>
@@ -124,8 +124,8 @@ export default function InstallAppButton({ className = "" }: { className?: strin
       )}
 
       {showAndroidHelp && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-4" onClick={() => setShowAndroidHelp(false)}>
-          <div dir="rtl" className="bg-card rounded-xl p-6 max-w-sm w-full shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto" onClick={() => setShowAndroidHelp(false)}>
+          <div dir="rtl" className="bg-card rounded-xl p-6 max-w-sm w-full shadow-2xl max-h-[85vh] overflow-y-auto my-auto" onClick={(e) => e.stopPropagation()}>
             <h3 className="font-bold text-lg mb-3">התקנה ב-Android / מחשב</h3>
             <ol className="space-y-2 text-sm list-decimal pr-5">
               <li>פתחו את הדף בדפדפן <strong>Chrome</strong></li>
@@ -145,8 +145,8 @@ export default function InstallAppButton({ className = "" }: { className?: strin
       )}
 
       {showSamsungWarning && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-4" onClick={() => setShowSamsungWarning(false)}>
-          <div dir="rtl" className="bg-card rounded-xl p-6 max-w-sm w-full shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto" onClick={() => setShowSamsungWarning(false)}>
+          <div dir="rtl" className="bg-card rounded-xl p-6 max-w-sm w-full shadow-2xl max-h-[85vh] overflow-y-auto my-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-2 mb-3">
               <Chrome className="w-6 h-6 text-blue-500" />
               <h3 className="font-bold text-lg">המלצה: התקינו דרך Chrome</h3>
