@@ -24,12 +24,16 @@ export const GROUP_LABEL: Record<string, string> = {
   personal: "פרטים אישיים",
   stay: "פרטי השהייה",
   credit: "פרטי כרטיס אשראי",
+  extra: "פרטים נוספים",
 };
 
-export type StandardFieldsConfig = Record<string, { label?: string; required?: boolean }>;
+export type StandardFieldsConfig = Record<string, { label?: string; required?: boolean; hidden?: boolean }>;
 
 export const getStdLabel = (cfg: StandardFieldsConfig | null | undefined, def: StandardFieldDef) =>
   (cfg?.[def.key]?.label?.trim() || def.defaultLabel);
 
 export const getStdRequired = (cfg: StandardFieldsConfig | null | undefined, def: StandardFieldDef) =>
   cfg?.[def.key]?.required ?? def.defaultRequired;
+
+export const isStdHidden = (cfg: StandardFieldsConfig | null | undefined, def: StandardFieldDef) =>
+  !!cfg?.[def.key]?.hidden;

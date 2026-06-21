@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { Trash2, Plus, Pencil, Check, X } from "lucide-react";
-import { STANDARD_FIELDS, GROUP_LABEL, StandardFieldsConfig, getStdLabel, getStdRequired } from "@/lib/standardFields";
+import { STANDARD_FIELDS, GROUP_LABEL, StandardFieldsConfig, getStdLabel, getStdRequired, isStdHidden } from "@/lib/standardFields";
 
 interface Field {
   id: string;
@@ -15,6 +15,7 @@ interface Field {
   field_type: string;
   required: boolean;
   position: number;
+  field_group: string;
 }
 
 const TYPE_LABEL: Record<string, string> = {
@@ -30,11 +31,13 @@ export default function FormBuilderTab({ userId }: { userId: string }) {
   const [newLabel, setNewLabel] = useState("");
   const [newType, setNewType] = useState("text");
   const [newRequired, setNewRequired] = useState(false);
+  const [newGroup, setNewGroup] = useState<string>("extra");
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editLabel, setEditLabel] = useState("");
   const [editType, setEditType] = useState("text");
   const [editRequired, setEditRequired] = useState(false);
+  const [editGroup, setEditGroup] = useState<string>("extra");
 
   const [stdCfg, setStdCfg] = useState<StandardFieldsConfig>({});
   const [stdEditingKey, setStdEditingKey] = useState<string | null>(null);
@@ -62,6 +65,22 @@ export default function FormBuilderTab({ userId }: { userId: string }) {
     saveStdCfg(next);
   };
 
+  const hideStdField = (key: string) => {
+    if (!confirm("להסתיר את השדה מהטופס? תוכל להחזיר אותו בכל עת.")) return;
+    const next: StandardFieldsConfig = { ...stdCfg, [key]: { ...stdCfg[key], hidden: true } };
+    saveStdCfg(next);
+    toast.success("השדה הוסתר");
+  };
+
+  const restoreStdField = (key: string) => {
+    const cur = { ...(stdCfg[key] || {}) };
+    delete cur.hidden;
+    const next = { ...stdCfg, [key]: cur };
+    if (Object.keys(next[key]).length === 0) delete next[key];
+    saveStdCfg(next);
+    toast.success("השדה הוחזר");
+  };
+
   const startStdEdit = (key: string, currentLabel: string) => {
     setStdEditingKey(key);
     setStdEditLabel(currentLabel);
@@ -85,9 +104,10 @@ export default function FormBuilderTab({ userId }: { userId: string }) {
       field_type: newType,
       required: newRequired,
       position: fields.length,
-    });
+      field_group: newGroup,
+    } as any);
     if (error) return toast.error(error.message);
-    setNewLabel(""); setNewRequired(false); setNewType("text");
+    setNewLabel(""); setNewRequired(false); setNewType("text"); setNewGroup("extra");
     toast.success("השדה נוסף");
     load();
   };
@@ -105,6 +125,7 @@ export default function FormBuilderTab({ userId }: { userId: string }) {
     setEditLabel(f.label);
     setEditType(f.field_type);
     setEditRequired(f.required);
+    setEditGroup(f.field_group || "extra");
   };
 
   const cancelEdit = () => setEditingId(null);
@@ -112,7 +133,7 @@ export default function FormBuilderTab({ userId }: { userId: string }) {
   const saveEdit = async (id: string) => {
     if (!editLabel.trim()) return toast.error("הכנס תווית");
     const { error } = await supabase.from("form_fields")
-      .update({ label: editLabel.trim(), field_type: editType, required: editRequired })
+      .update({ label: editLabel.trim(), field_type: editType, required: editRequired, field_group: editGroup } as any)
       .eq("id", id);
     if (error) return toast.error(error.message);
     toast.success("השדה עודכן");
@@ -130,17 +151,20 @@ export default function FormBuilderTab({ userId }: { userId: string }) {
 
   if (loading) return <div>טוען...</div>;
 
+  const customByGroup = (g: string) => fields.filter(f => (f.field_group || "extra") === g);
+  const hiddenStd = STANDARD_FIELDS.filter(f => isStdHidden(stdCfg, f));
+
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-xl font-bold mb-1">שדות הטופס</h2>
-        <p className="text-sm text-muted-foreground">כל השדות שמופיעים בטופס שהלקוח ממלא. ניתן לערוך תווית ולקבוע אם השדה חובה.</p>
+        <p className="text-sm text-muted-foreground">כל השדות שמופיעים בטופס שהלקוח ממלא. ניתן לערוך תווית, להסיר, או להוסיף שדות חדשים בכל קבוצה.</p>
       </div>
 
-      {(["personal","stay","credit"] as const).map((g) => (
+      {(["personal","stay","credit","extra"] as const).map((g) => (
         <div key={g} className="space-y-2">
-          <h3 className="font-semibold text-sm text-muted-foreground">{GROUP_LABEL[g]}</h3>
-          {STANDARD_FIELDS.filter(f => f.group === g).map((f) => {
+          <h3 className="font-semibold text-sm text-muted-foreground">{GROUP_LABEL[g] || "פרטים נוספים"}</h3>
+          {STANDARD_FIELDS.filter(f => f.group === g && !isStdHidden(stdCfg, f)).map((f) => {
             const label = getStdLabel(stdCfg, f);
             const required = getStdRequired(stdCfg, f);
             const isEditing = stdEditingKey === f.key;
@@ -170,27 +194,21 @@ export default function FormBuilderTab({ userId }: { userId: string }) {
                       <Button variant="ghost" size="icon" onClick={() => startStdEdit(f.key, label)}>
                         <Pencil className="w-4 h-4" />
                       </Button>
+                      <Button variant="ghost" size="icon" onClick={() => hideStdField(f.key)} title="הסתר שדה">
+                        <Trash2 className="w-4 h-4 text-destructive" />
+                      </Button>
                     </div>
                   </div>
                 )}
               </div>
             );
           })}
-        </div>
-      ))}
 
-      <div>
-        <h2 className="text-xl font-bold mb-1 mt-4">שדות מותאמים אישית</h2>
-        <p className="text-sm text-muted-foreground">הוסף, ערוך ומחק שדות שהלקוח ימלא (מעבר לפרטים הסטנדרטיים)</p>
-      </div>
-
-      <div className="space-y-2">
-        {fields.length === 0 && <p className="text-sm text-muted-foreground">עדיין לא הוספת שדות מותאמים.</p>}
-        {fields.map((f) => (
-          <div key={f.id} className="p-3 border rounded-lg bg-muted/30">
+          {customByGroup(g).map((f) => (
+            <div key={f.id} className="p-3 border rounded-lg bg-muted/30">
             {editingId === f.id ? (
               <div className="space-y-3">
-                <div className="grid md:grid-cols-2 gap-3">
+                <div className="grid md:grid-cols-3 gap-3">
                   <div>
                     <Label>תווית השדה</Label>
                     <Input value={editLabel} onChange={(e) => setEditLabel(e.target.value)} maxLength={80} />
@@ -204,6 +222,18 @@ export default function FormBuilderTab({ userId }: { userId: string }) {
                         <SelectItem value="textarea">טקסט ארוך</SelectItem>
                         <SelectItem value="number">מספר</SelectItem>
                         <SelectItem value="checkbox">תיבת סימון</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label>קבוצה</Label>
+                    <Select value={editGroup} onValueChange={setEditGroup}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="personal">פרטים אישיים</SelectItem>
+                        <SelectItem value="stay">פרטי השהייה</SelectItem>
+                        <SelectItem value="credit">פרטי כרטיס אשראי</SelectItem>
+                        <SelectItem value="extra">פרטים נוספים</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -228,7 +258,7 @@ export default function FormBuilderTab({ userId }: { userId: string }) {
                 <div className="flex-1 min-w-0">
                   <div className="font-medium truncate">{f.label}</div>
                   <div className="text-xs text-muted-foreground">
-                    {TYPE_LABEL[f.field_type] || f.field_type}
+                    שדה מותאם · {TYPE_LABEL[f.field_type] || f.field_type}
                     {f.required && " · חובה"}
                   </div>
                 </div>
@@ -246,13 +276,31 @@ export default function FormBuilderTab({ userId }: { userId: string }) {
                 </div>
               </div>
             )}
-          </div>
-        ))}
-      </div>
+            </div>
+          ))}
+        </div>
+      ))}
+
+      {hiddenStd.length > 0 && (
+        <div className="space-y-2">
+          <h3 className="font-semibold text-sm text-muted-foreground">שדות סטנדרטיים שהוסתרו</h3>
+          {hiddenStd.map((f) => (
+            <div key={f.key} className="p-3 border rounded-lg bg-muted/20 flex items-center justify-between gap-3">
+              <div className="flex-1 min-w-0">
+                <div className="font-medium truncate text-muted-foreground">{getStdLabel(stdCfg, f)}</div>
+                <div className="text-xs text-muted-foreground">{GROUP_LABEL[f.group]} · מוסתר</div>
+              </div>
+              <Button size="sm" variant="outline" onClick={() => restoreStdField(f.key)}>
+                החזר לטופס
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="border-t pt-4 space-y-3">
         <h3 className="font-semibold">הוספת שדה חדש</h3>
-        <div className="grid md:grid-cols-2 gap-3">
+        <div className="grid md:grid-cols-3 gap-3">
           <div><Label>תווית השדה</Label><Input value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="לדוגמה: מספר רכב" maxLength={80} /></div>
           <div>
             <Label>סוג השדה</Label>
@@ -263,6 +311,18 @@ export default function FormBuilderTab({ userId }: { userId: string }) {
                 <SelectItem value="textarea">טקסט ארוך</SelectItem>
                 <SelectItem value="number">מספר</SelectItem>
                 <SelectItem value="checkbox">תיבת סימון</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>קבוצה</Label>
+            <Select value={newGroup} onValueChange={setNewGroup}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="personal">פרטים אישיים</SelectItem>
+                <SelectItem value="stay">פרטי השהייה</SelectItem>
+                <SelectItem value="credit">פרטי כרטיס אשראי</SelectItem>
+                <SelectItem value="extra">פרטים נוספים</SelectItem>
               </SelectContent>
             </Select>
           </div>
