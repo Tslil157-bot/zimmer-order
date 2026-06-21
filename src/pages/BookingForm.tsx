@@ -161,12 +161,42 @@ export default function BookingForm() {
   );
 
   if (done) return (
-    <div dir="rtl" className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-primary/10 to-accent/10">
-      <Card className="p-8 text-center max-w-md">
-        <CheckCircle2 className="w-16 h-16 mx-auto text-green-600 mb-3" />
-        <h1 className="text-2xl font-bold mb-2">הטופס נשלח בהצלחה!</h1>
-        <p className="text-muted-foreground">בעל הצימר קיבל את הפרטים החתומים. נתראה בקרוב!</p>
-      </Card>
+    <div dir="rtl" className="min-h-screen bg-gradient-to-br from-primary/10 to-accent/10 py-8 px-4">
+      <div className="max-w-2xl mx-auto space-y-4">
+        <Card className="p-8 text-center">
+          <CheckCircle2 className="w-16 h-16 mx-auto text-green-600 mb-3" />
+          <h1 className="text-2xl font-bold mb-2">הטופס נשלח בהצלחה!</h1>
+          <p className="text-muted-foreground">בעל הצימר קיבל את הפרטים החתומים. נתראה בקרוב!</p>
+        </Card>
+
+        <Card className="p-6">
+          <h2 className="font-semibold text-lg mb-4">עותק מהתקנון שנחתם</h2>
+          {profile?.zimmer_name && (
+            <p className="font-medium mb-4">{profile.zimmer_name}</p>
+          )}
+
+          {profile?.cancellation_policy && (
+            <div className="mb-4">
+              <h3 className="text-sm font-semibold text-muted-foreground mb-1">נוהל ביטולים</h3>
+              <div className="bg-muted/40 rounded-lg p-3 text-sm whitespace-pre-wrap">{profile.cancellation_policy}</div>
+            </div>
+          )}
+
+          {profile?.regulations && (
+            <div className="mb-4">
+              <h3 className="text-sm font-semibold text-muted-foreground mb-1">תקנון הצימר</h3>
+              <div className="bg-muted/40 rounded-lg p-3 text-sm whitespace-pre-wrap max-h-64 overflow-y-auto">{profile.regulations}</div>
+            </div>
+          )}
+
+          {signature && (
+            <div className="mt-4">
+              <h3 className="text-sm font-semibold text-muted-foreground mb-1">חתימתך</h3>
+              <img src={signature} alt="חתימה דיגיטלית" className="border rounded bg-white max-w-xs" />
+            </div>
+          )}
+        </Card>
+      </div>
     </div>
   );
 
