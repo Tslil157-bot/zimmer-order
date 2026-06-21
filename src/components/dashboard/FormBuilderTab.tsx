@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Trash2, Plus, Loader2 } from "lucide-react";
+import { Trash2, Plus, Pencil, Check, X } from "lucide-react";
 
 interface Field {
   id: string;
@@ -16,12 +16,24 @@ interface Field {
   position: number;
 }
 
+const TYPE_LABEL: Record<string, string> = {
+  text: "טקסט קצר",
+  textarea: "טקסט ארוך",
+  number: "מספר",
+  checkbox: "תיבת סימון",
+};
+
 export default function FormBuilderTab({ userId }: { userId: string }) {
   const [fields, setFields] = useState<Field[]>([]);
   const [loading, setLoading] = useState(true);
   const [newLabel, setNewLabel] = useState("");
   const [newType, setNewType] = useState("text");
   const [newRequired, setNewRequired] = useState(false);
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editLabel, setEditLabel] = useState("");
+  const [editType, setEditType] = useState("text");
+  const [editRequired, setEditRequired] = useState(false);
 
   const load = async () => {
     const { data } = await supabase.from("form_fields").select("*").eq("owner_id", userId).order("position");
@@ -42,11 +54,42 @@ export default function FormBuilderTab({ userId }: { userId: string }) {
     });
     if (error) return toast.error(error.message);
     setNewLabel(""); setNewRequired(false); setNewType("text");
+    toast.success("השדה נוסף");
     load();
   };
 
   const removeField = async (id: string) => {
+    if (!confirm("למחוק את השדה?")) return;
     const { error } = await supabase.from("form_fields").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    toast.success("השדה נמחק");
+    load();
+  };
+
+  const startEdit = (f: Field) => {
+    setEditingId(f.id);
+    setEditLabel(f.label);
+    setEditType(f.field_type);
+    setEditRequired(f.required);
+  };
+
+  const cancelEdit = () => setEditingId(null);
+
+  const saveEdit = async (id: string) => {
+    if (!editLabel.trim()) return toast.error("הכנס תווית");
+    const { error } = await supabase.from("form_fields")
+      .update({ label: editLabel.trim(), field_type: editType, required: editRequired })
+      .eq("id", id);
+    if (error) return toast.error(error.message);
+    toast.success("השדה עודכן");
+    setEditingId(null);
+    load();
+  };
+
+  const toggleRequired = async (f: Field) => {
+    const { error } = await supabase.from("form_fields")
+      .update({ required: !f.required })
+      .eq("id", f.id);
     if (error) return toast.error(error.message);
     load();
   };
@@ -57,26 +100,71 @@ export default function FormBuilderTab({ userId }: { userId: string }) {
     <div className="space-y-6">
       <div>
         <h2 className="text-xl font-bold mb-1">שדות מותאמים אישית</h2>
-        <p className="text-sm text-muted-foreground">הוסף שדות נוספים שהלקוח ימלא (מעבר לפרטים הסטנדרטיים)</p>
+        <p className="text-sm text-muted-foreground">הוסף, ערוך ומחק שדות שהלקוח ימלא (מעבר לפרטים הסטנדרטיים)</p>
       </div>
 
       <div className="space-y-2">
         {fields.length === 0 && <p className="text-sm text-muted-foreground">עדיין לא הוספת שדות מותאמים.</p>}
         {fields.map((f) => (
-          <div key={f.id} className="flex items-center justify-between gap-3 p-3 border rounded-lg bg-muted/30">
-            <div className="flex-1">
-              <div className="font-medium">{f.label}</div>
-              <div className="text-xs text-muted-foreground">
-                {f.field_type === "text" && "טקסט קצר"}
-                {f.field_type === "textarea" && "טקסט ארוך"}
-                {f.field_type === "number" && "מספר"}
-                {f.field_type === "checkbox" && "תיבת סימון"}
-                {f.required && " · חובה"}
+          <div key={f.id} className="p-3 border rounded-lg bg-muted/30">
+            {editingId === f.id ? (
+              <div className="space-y-3">
+                <div className="grid md:grid-cols-2 gap-3">
+                  <div>
+                    <Label>תווית השדה</Label>
+                    <Input value={editLabel} onChange={(e) => setEditLabel(e.target.value)} maxLength={80} />
+                  </div>
+                  <div>
+                    <Label>סוג השדה</Label>
+                    <Select value={editType} onValueChange={setEditType}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="text">טקסט קצר</SelectItem>
+                        <SelectItem value="textarea">טקסט ארוך</SelectItem>
+                        <SelectItem value="number">מספר</SelectItem>
+                        <SelectItem value="checkbox">תיבת סימון</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Switch checked={editRequired} onCheckedChange={setEditRequired} id={`req-${f.id}`} />
+                    <Label htmlFor={`req-${f.id}`}>שדה חובה</Label>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" onClick={cancelEdit}>
+                      <X className="w-4 h-4 ml-1" /> ביטול
+                    </Button>
+                    <Button size="sm" onClick={() => saveEdit(f.id)}>
+                      <Check className="w-4 h-4 ml-1" /> שמור
+                    </Button>
+                  </div>
+                </div>
               </div>
-            </div>
-            <Button variant="ghost" size="icon" onClick={() => removeField(f.id)}>
-              <Trash2 className="w-4 h-4 text-destructive" />
-            </Button>
+            ) : (
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex-1 min-w-0">
+                  <div className="font-medium truncate">{f.label}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {TYPE_LABEL[f.field_type] || f.field_type}
+                    {f.required && " · חובה"}
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 shrink-0">
+                  <div className="flex items-center gap-2">
+                    <Switch checked={f.required} onCheckedChange={() => toggleRequired(f)} id={`req-toggle-${f.id}`} />
+                    <Label htmlFor={`req-toggle-${f.id}`} className="text-xs">חובה</Label>
+                  </div>
+                  <Button variant="ghost" size="icon" onClick={() => startEdit(f)}>
+                    <Pencil className="w-4 h-4" />
+                  </Button>
+                  <Button variant="ghost" size="icon" onClick={() => removeField(f.id)}>
+                    <Trash2 className="w-4 h-4 text-destructive" />
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -99,8 +187,8 @@ export default function FormBuilderTab({ userId }: { userId: string }) {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Switch checked={newRequired} onCheckedChange={setNewRequired} id="req" />
-          <Label htmlFor="req">שדה חובה</Label>
+          <Switch checked={newRequired} onCheckedChange={setNewRequired} id="req-new" />
+          <Label htmlFor="req-new">שדה חובה</Label>
         </div>
         <Button onClick={addField}>
           <Plus className="w-4 h-4 ml-1" /> הוסף שדה

@@ -251,7 +251,15 @@ export default function BookingForm() {
               <Field2 label="תאריך כניסה *"><Input type="date" value={form.checkin_date} onChange={(e) => setForm({ ...form, checkin_date: e.target.value })} /></Field2>
               <Field2 label="תאריך יציאה *"><Input type="date" value={form.checkout_date} onChange={(e) => setForm({ ...form, checkout_date: e.target.value })} /></Field2>
               <Field2 label="מספר אורחים *"><Input type="number" min={1} max={50} value={form.num_guests} onChange={(e) => setForm({ ...form, num_guests: Number(e.target.value) })} /></Field2>
-              <Field2 label="מספר לילות"><Input type="number" value={numNights} readOnly className="bg-muted/40" /></Field2>
+              <Field2 label="מספר לילות">
+                <Input
+                  type="text"
+                  value={numNights > 0 ? `${numNights} לילות` : ""}
+                  readOnly
+                  placeholder="יחושב לפי תאריכים"
+                  className="bg-muted/40"
+                />
+              </Field2>
             </Grid>
           </Section>
 
