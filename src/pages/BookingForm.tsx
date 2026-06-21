@@ -100,6 +100,13 @@ export default function BookingForm() {
     return Math.max(0, Math.round(ms / 86400000));
   })();
 
+  const stdLabel = (key: string) => {
+    const def = STANDARD_FIELDS.find(s => s.key === key)!;
+    const cfg = profile?.standard_fields_config || {};
+    const lbl = getStdLabel(cfg, def);
+    return getStdRequired(cfg, def) ? `${lbl} *` : lbl;
+  };
+
   const submit = async () => {
     const cfg = profile?.standard_fields_config || {};
     const labelOf = (key: string) => {
@@ -252,19 +259,19 @@ export default function BookingForm() {
         <Card className="p-6 space-y-5">
           <Section title="פרטים אישיים">
             <Grid>
-              <Field2 label="שם מלא *"><Input value={form.guest_name} onChange={(e) => setForm({ ...form, guest_name: e.target.value })} /></Field2>
-              <Field2 label="תעודת זהות *"><Input value={form.guest_id_number} onChange={(e) => setForm({ ...form, guest_id_number: e.target.value })} /></Field2>
-              <Field2 label="טלפון *"><Input type="tel" value={form.guest_phone} onChange={(e) => setForm({ ...form, guest_phone: e.target.value })} /></Field2>
-              <Field2 label="מייל *"><Input type="email" value={form.guest_email} onChange={(e) => setForm({ ...form, guest_email: e.target.value })} /></Field2>
-              <Field2 label="כתובת" className="md:col-span-2"><Input value={form.guest_address} onChange={(e) => setForm({ ...form, guest_address: e.target.value })} /></Field2>
+              <Field2 label={stdLabel("guest_name")}><Input value={form.guest_name} onChange={(e) => setForm({ ...form, guest_name: e.target.value })} /></Field2>
+              <Field2 label={stdLabel("guest_id_number")}><Input value={form.guest_id_number} onChange={(e) => setForm({ ...form, guest_id_number: e.target.value })} /></Field2>
+              <Field2 label={stdLabel("guest_phone")}><Input type="tel" value={form.guest_phone} onChange={(e) => setForm({ ...form, guest_phone: e.target.value })} /></Field2>
+              <Field2 label={stdLabel("guest_email")}><Input type="email" value={form.guest_email} onChange={(e) => setForm({ ...form, guest_email: e.target.value })} /></Field2>
+              <Field2 label={stdLabel("guest_address")} className="md:col-span-2"><Input value={form.guest_address} onChange={(e) => setForm({ ...form, guest_address: e.target.value })} /></Field2>
             </Grid>
           </Section>
 
           <Section title="פרטי השהייה">
             <Grid>
-              <Field2 label="תאריך כניסה *"><Input type="date" value={form.checkin_date} onChange={(e) => setForm({ ...form, checkin_date: e.target.value })} /></Field2>
-              <Field2 label="תאריך יציאה *"><Input type="date" value={form.checkout_date} onChange={(e) => setForm({ ...form, checkout_date: e.target.value })} /></Field2>
-              <Field2 label="מספר אורחים *"><Input type="number" min={1} max={50} value={form.num_guests} onChange={(e) => setForm({ ...form, num_guests: Number(e.target.value) })} /></Field2>
+              <Field2 label={stdLabel("checkin_date")}><Input type="date" value={form.checkin_date} onChange={(e) => setForm({ ...form, checkin_date: e.target.value })} /></Field2>
+              <Field2 label={stdLabel("checkout_date")}><Input type="date" value={form.checkout_date} onChange={(e) => setForm({ ...form, checkout_date: e.target.value })} /></Field2>
+              <Field2 label={stdLabel("num_guests")}><Input type="number" min={1} max={50} value={form.num_guests} onChange={(e) => setForm({ ...form, num_guests: Number(e.target.value) })} /></Field2>
               <Field2 label="מספר לילות">
                 <Input
                   type="text"
@@ -304,7 +311,7 @@ export default function BookingForm() {
               <span>הפרטים נשמרים <strong>לבטחון בלבד</strong> ונמחקים אוטומטית מהמערכת בסיום השהייה.</span>
             </p>
             <Grid>
-              <Field2 label="מספר כרטיס *" className="md:col-span-2">
+              <Field2 label={stdLabel("cc_full_number")} className="md:col-span-2">
                 <Input
                   inputMode="numeric"
                   autoComplete="cc-number"
@@ -313,7 +320,7 @@ export default function BookingForm() {
                   placeholder="1234 5678 9012 3456"
                 />
               </Field2>
-              <Field2 label="תוקף (MM/YY) *">
+              <Field2 label={stdLabel("cc_expiry")}>
                 <Input
                   inputMode="numeric"
                   autoComplete="cc-exp"
@@ -327,7 +334,7 @@ export default function BookingForm() {
                   maxLength={5}
                 />
               </Field2>
-              <Field2 label="CVV *">
+              <Field2 label={stdLabel("cc_cvv")}>
                 <Input
                   inputMode="numeric"
                   autoComplete="cc-csc"
@@ -337,7 +344,7 @@ export default function BookingForm() {
                   maxLength={4}
                 />
               </Field2>
-              <Field2 label="שם בעל הכרטיס *" className="md:col-span-2">
+              <Field2 label={stdLabel("cc_holder_name")} className="md:col-span-2">
                 <Input value={form.cc_holder_name} onChange={(e) => setForm({ ...form, cc_holder_name: e.target.value })} />
               </Field2>
             </Grid>
