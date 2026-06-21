@@ -12,6 +12,7 @@ export default function InstallAppButton({ className = "" }: { className?: strin
   const [deferred, setDeferred] = useState<BIPEvent | null>(null);
   const [installed, setInstalled] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
+  const [isAndroid, setIsAndroid] = useState(false);
   const [isSamsungInternet, setIsSamsungInternet] = useState(false);
   const [showIOSHelp, setShowIOSHelp] = useState(false);
   const [showAndroidHelp, setShowAndroidHelp] = useState(false);
@@ -22,6 +23,7 @@ export default function InstallAppButton({ className = "" }: { className?: strin
     const ua = navigator.userAgent;
     const iOS = /iPad|iPhone|iPod/.test(ua) && !(window as any).MSStream;
     setIsIOS(iOS);
+    setIsAndroid(/Android/i.test(ua));
 
     const samsungInternet = /SamsungBrowser\//i.test(ua);
     setIsSamsungInternet(samsungInternet);
@@ -86,6 +88,19 @@ export default function InstallAppButton({ className = "" }: { className?: strin
     setShowAndroidHelp(true);
   };
 
+  const openInChrome = () => {
+    const currentUrl = window.location.href;
+    if (isAndroid) {
+      const withoutProtocol = currentUrl.replace(/^https?:\/\//, "");
+      window.location.href = `intent://${withoutProtocol}#Intent;scheme=https;package=com.android.chrome;end`;
+      return;
+    }
+
+    navigator.clipboard?.writeText(currentUrl).then(() => {
+      toast.success("הקישור הועתק — פתחו אותו ב-Chrome");
+    });
+  };
+
   return (
     <>
       <Button variant="default" size="sm" onClick={handleClick} className={className}>
@@ -121,7 +136,10 @@ export default function InstallAppButton({ className = "" }: { className?: strin
             <p className="text-xs text-muted-foreground mt-3">
               אם מופיעה התרעה על "גרסת Android ישנה" — זו בעיה מוכרת בדפדפן Samsung Internet ב-Android 14 ומעלה. הפתרון: התקינו דרך Chrome.
             </p>
-            <Button className="w-full mt-4" onClick={() => setShowAndroidHelp(false)}>הבנתי</Button>
+            <div className="grid gap-2 mt-4">
+              <Button className="w-full" onClick={openInChrome}>פתח ב-Chrome</Button>
+              <Button variant="outline" className="w-full" onClick={() => setShowAndroidHelp(false)}>הבנתי</Button>
+            </div>
           </div>
         </div>
       )}
@@ -144,7 +162,10 @@ export default function InstallAppButton({ className = "" }: { className?: strin
               <li>לחצו על התקן אפליקציה</li>
               <li>אשרו את ההתקנה</li>
             </ol>
-            <Button className="w-full" onClick={() => setShowSamsungWarning(false)}>הבנתי</Button>
+            <div className="grid gap-2">
+              <Button className="w-full" onClick={openInChrome}>פתח ב-Chrome</Button>
+              <Button variant="outline" className="w-full" onClick={() => setShowSamsungWarning(false)}>הבנתי</Button>
+            </div>
           </div>
         </div>
       )}
