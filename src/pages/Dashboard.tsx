@@ -11,6 +11,7 @@ import FormBuilderTab from "@/components/dashboard/FormBuilderTab";
 import LinksTab from "@/components/dashboard/LinksTab";
 import BookingsTab from "@/components/dashboard/BookingsTab";
 import InstallAppButton from "@/components/InstallAppButton";
+import ChromeRecommendation from "@/components/ChromeRecommendation";
 
 export default function Dashboard() {
   const navigate = useNavigate();
