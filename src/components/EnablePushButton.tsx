@@ -43,7 +43,7 @@ export default function EnablePushButton({ userId }: { userId: string }) {
       await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY).buffer as ArrayBuffer,
       });
       const json: any = sub.toJSON();
       const { error } = await supabase.from("push_subscriptions").upsert(
