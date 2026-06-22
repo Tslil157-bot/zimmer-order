@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Eye, Trash2, CreditCard } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
+import EnablePushButton from "@/components/EnablePushButton";
 
 interface Booking {
   id: string; guest_name: string; guest_id_number: string; guest_phone: string; guest_email: string;
@@ -80,9 +81,12 @@ export default function BookingsTab({ userId }: { userId: string }) {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-xl font-bold mb-1">הזמנות שהתקבלו</h2>
-        <p className="text-sm text-muted-foreground">מסודרות לפי חודש הכניסה</p>
+      <div className="flex items-start justify-between gap-3 flex-wrap">
+        <div>
+          <h2 className="text-xl font-bold mb-1">הזמנות שהתקבלו</h2>
+          <p className="text-sm text-muted-foreground">מסודרות לפי חודש הכניסה</p>
+        </div>
+        <EnablePushButton userId={userId} />
       </div>
 
       {bookings.length === 0 && <p className="text-sm text-muted-foreground">עדיין לא התקבלו הזמנות.</p>}
