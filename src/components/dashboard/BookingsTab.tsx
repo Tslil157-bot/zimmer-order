@@ -192,6 +192,7 @@ export default function BookingsTab({ userId }: { userId: string }) {
                 ))}
               </select>
               <Button variant="outline" size="sm" onClick={() => view(b)}><Eye className="w-4 h-4 ml-1" />צפה</Button>
+              <Button variant="outline" size="sm" onClick={() => downloadPdf(b)} disabled={!b.signature_data_url}><Download className="w-4 h-4 ml-1" />PDF</Button>
               <Button variant="ghost" size="icon" onClick={() => remove(b.id)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
             </div>
               </div>
@@ -274,3 +275,6 @@ const Row = ({ label, value }: { label: string; value: string }) => (
 );
 
 const formatCard = (n: string) => n.replace(/(\d{4})(?=\d)/g, "$1 ");
+
+const escapeHtml = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
