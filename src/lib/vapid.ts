@@ -1,6 +1,6 @@
 // Public VAPID key — safe to expose to the browser.
 export const VAPID_PUBLIC_KEY =
-  "BEEK8W2v23THoU0W45_wAmkjeVTfYNl_zMjJJz-Z_qrUItU3385QaKW-nS4lMUJJBRy34_e7d8eIsrzEKPuGY1U";
+  "BBmiGC8R3Oti9fPemtFatFevIV-KKaFgjXyjh3S2Bh_abtRV9v72p5pmyrpRg-jSQ9WMOHpNzKiV4y4M08ZhqQs";
 
 export function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
