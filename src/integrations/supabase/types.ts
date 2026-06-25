@@ -54,18 +54,18 @@ export type Database = {
           cc_holder_name: string | null
           cc_last4: string
           cc_scan_path: string | null
-          checkin_date: string
-          checkout_date: string
+          checkin_date: string | null
+          checkout_date: string | null
           created_at: string
           custom_data: Json | null
           guest_address: string | null
-          guest_email: string
-          guest_id_number: string
-          guest_name: string
-          guest_phone: string
+          guest_email: string | null
+          guest_id_number: string | null
+          guest_name: string | null
+          guest_phone: string | null
           id: string
           link_id: string | null
-          num_guests: number
+          num_guests: number | null
           owner_id: string
           policy_accepted: boolean
           signature_data_url: string
@@ -80,18 +80,18 @@ export type Database = {
           cc_holder_name?: string | null
           cc_last4: string
           cc_scan_path?: string | null
-          checkin_date: string
-          checkout_date: string
+          checkin_date?: string | null
+          checkout_date?: string | null
           created_at?: string
           custom_data?: Json | null
           guest_address?: string | null
-          guest_email: string
-          guest_id_number: string
-          guest_name: string
-          guest_phone: string
+          guest_email?: string | null
+          guest_id_number?: string | null
+          guest_name?: string | null
+          guest_phone?: string | null
           id?: string
           link_id?: string | null
-          num_guests?: number
+          num_guests?: number | null
           owner_id: string
           policy_accepted?: boolean
           signature_data_url: string
@@ -106,18 +106,18 @@ export type Database = {
           cc_holder_name?: string | null
           cc_last4?: string
           cc_scan_path?: string | null
-          checkin_date?: string
-          checkout_date?: string
+          checkin_date?: string | null
+          checkout_date?: string | null
           created_at?: string
           custom_data?: Json | null
           guest_address?: string | null
-          guest_email?: string
-          guest_id_number?: string
-          guest_name?: string
-          guest_phone?: string
+          guest_email?: string | null
+          guest_id_number?: string | null
+          guest_name?: string | null
+          guest_phone?: string | null
           id?: string
           link_id?: string | null
-          num_guests?: number
+          num_guests?: number | null
           owner_id?: string
           policy_accepted?: boolean
           signature_data_url?: string
