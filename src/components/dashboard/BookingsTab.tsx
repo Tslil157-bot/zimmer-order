@@ -6,6 +6,7 @@ import { Eye, Trash2, CreditCard } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import EnablePushButton from "@/components/EnablePushButton";
+import { Download } from "lucide-react";
 
 interface Booking {
   id: string; guest_name: string; guest_id_number: string; guest_phone: string; guest_email: string;
