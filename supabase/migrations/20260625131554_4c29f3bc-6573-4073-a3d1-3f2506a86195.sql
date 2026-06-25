@@ -1,0 +1,8 @@
+ALTER TABLE public.bookings
+  ALTER COLUMN guest_email DROP NOT NULL,
+  ALTER COLUMN guest_phone DROP NOT NULL,
+  ALTER COLUMN guest_name DROP NOT NULL,
+  ALTER COLUMN guest_id_number DROP NOT NULL,
+  ALTER COLUMN checkin_date DROP NOT NULL,
+  ALTER COLUMN checkout_date DROP NOT NULL,
+  ALTER COLUMN num_guests DROP NOT NULL;
