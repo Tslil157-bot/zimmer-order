@@ -7,7 +7,7 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const VAPID_PUBLIC_KEY = "BEEK8W2v23THoU0W45_wAmkjeVTfYNl_zMjJJz-Z_qrUItU3385QaKW-nS4lMUJJBRy34_e7d8eIsrzEKPuGY1U";
+const VAPID_PUBLIC_KEY = Deno.env.get("VAPID_PUBLIC_KEY") ?? "";
 const VAPID_PRIVATE_KEY = Deno.env.get("VAPID_PRIVATE_KEY") ?? "";
 const VAPID_SUBJECT = Deno.env.get("VAPID_SUBJECT") ?? "mailto:support@zimmerorder.com";
 
@@ -39,6 +39,44 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
+
+  const url = new URL(req.url);
+  const testUserId = url.searchParams.get("test_user_id");
+  if (testUserId) {
+    const { data: profile } = await supabase
+      .from("profiles").select("zimmer_name").eq("id", testUserId).maybeSingle();
+    const zimmerName = profile?.zimmer_name || "הצימר";
+    const { data: subs } = await supabase
+      .from("push_subscriptions").select("*").eq("user_id", testUserId);
+    const stats = { sent: 0, removed: 0, failed: 0, subs: subs?.length ?? 0 };
+    const payload = JSON.stringify({
+      title: `תזכורת ניסיון — ${zimmerName}`,
+      body: "אם אתה רואה את ההתראה הזו, התזכורות מוגדרות כמו שצריך ✅",
+      tag: `test-${Date.now()}`,
+      url: "/dashboard",
+    });
+    for (const s of subs ?? []) {
+      try {
+        await webpush.sendNotification(
+          { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+          payload,
+        );
+        stats.sent++;
+      } catch (err: any) {
+        const status = err?.statusCode;
+        if (status === 404 || status === 410) {
+          await supabase.from("push_subscriptions").delete().eq("endpoint", s.endpoint);
+          stats.removed++;
+        } else {
+          stats.failed++;
+          console.error("test push failed", status, err?.body || err?.message);
+        }
+      }
+    }
+    return new Response(JSON.stringify({ ok: true, test: true, ...stats }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
 
   const target = tomorrowISODate();
 
