@@ -6,6 +6,7 @@ import { Eye, Trash2, CreditCard } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import EnablePushButton from "@/components/EnablePushButton";
+import { Download } from "lucide-react";
 
 interface Booking {
   id: string; guest_name: string; guest_id_number: string; guest_phone: string; guest_email: string;
@@ -51,6 +52,76 @@ export default function BookingsTab({ userId }: { userId: string }) {
     const { error } = await supabase.from("bookings").delete().eq("id", id);
     if (error) return toast.error(error.message);
     load();
+  };
+
+  const downloadPdf = (b: Booking) => {
+    const fmt = (d?: string | null) => d ? format(new Date(d), "dd/MM/yyyy") : "";
+    const custom = b.custom_data && Object.keys(b.custom_data).length
+      ? Object.entries(b.custom_data).map(([k, v]) => `<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(String(v))}</td></tr>`).join("")
+      : "";
+    const ccBlock = b.cc_cleared_at
+      ? `<p>פרטי כרטיס האשראי נמחקו אוטומטית בתאריך ${fmt(b.cc_cleared_at)}. 4 ספרות אחרונות: •••• ${b.cc_last4 || ""}</p>`
+      : `<table>
+           <tr><td>מספר כרטיס</td><td>${b.cc_full_number ? formatCard(b.cc_full_number) : `•••• •••• •••• ${b.cc_last4 || ""}`}</td></tr>
+           ${b.cc_expiry ? `<tr><td>תוקף</td><td>${b.cc_expiry}</td></tr>` : ""}
+           ${b.cc_cvv ? `<tr><td>CVV</td><td>${b.cc_cvv}</td></tr>` : ""}
+           ${b.cc_holder_name ? `<tr><td>בעל הכרטיס</td><td>${escapeHtml(b.cc_holder_name)}</td></tr>` : ""}
+         </table>`;
+    const html = `<!doctype html><html dir="rtl" lang="he"><head><meta charset="utf-8"><title>הזמנה - ${escapeHtml(b.guest_name || "")}</title>
+      <style>
+        @page { size: A4; margin: 18mm; }
+        * { box-sizing: border-box; }
+        body { font-family: 'Heebo', Arial, sans-serif; color:#0f172a; direction:rtl; }
+        h1 { font-size: 22px; margin: 0 0 4px; }
+        h2 { font-size: 14px; margin: 18px 0 6px; color:#0d9488; border-bottom:1px solid #e2e8f0; padding-bottom:4px; }
+        table { width:100%; border-collapse:collapse; font-size:13px; }
+        td { padding:4px 6px; vertical-align:top; }
+        td:first-child { color:#64748b; width:140px; }
+        .meta { color:#64748b; font-size:12px; }
+        .policy { white-space:pre-wrap; font-size:12px; color:#334155; background:#f8fafc; border:1px solid #e2e8f0; padding:8px; border-radius:6px; }
+        .sig { border:1px solid #e2e8f0; border-radius:6px; padding:8px; display:inline-block; background:#fff; }
+        .sig img { max-width:280px; height:auto; display:block; }
+        .footer { margin-top:24px; font-size:11px; color:#94a3b8; text-align:center; }
+      </style></head><body>
+        <h1>טופס הזמנה חתום</h1>
+        <div class="meta">נחתם ב-${fmt(b.created_at)} · סטטוס: ${STATUS[b.status]?.label || b.status}</div>
+
+        <h2>פרטי האורח</h2>
+        <table>
+          <tr><td>שם מלא</td><td>${escapeHtml(b.guest_name || "")}</td></tr>
+          <tr><td>ת.ז</td><td>${escapeHtml(b.guest_id_number || "")}</td></tr>
+          <tr><td>טלפון</td><td>${escapeHtml(b.guest_phone || "")}</td></tr>
+          <tr><td>מייל</td><td>${escapeHtml(b.guest_email || "")}</td></tr>
+          ${b.guest_address ? `<tr><td>כתובת</td><td>${escapeHtml(b.guest_address)}</td></tr>` : ""}
+        </table>
+
+        <h2>פרטי השהייה</h2>
+        <table>
+          <tr><td>תאריך כניסה</td><td>${fmt(b.checkin_date)}</td></tr>
+          <tr><td>תאריך יציאה</td><td>${fmt(b.checkout_date)}</td></tr>
+          <tr><td>מספר אורחים</td><td>${b.num_guests ?? ""}</td></tr>
+        </table>
+
+        ${custom ? `<h2>שדות נוספים</h2><table>${custom}</table>` : ""}
+
+        <h2>פרטי כרטיס אשראי</h2>
+        ${ccBlock}
+
+        ${b.cancellation_policy_snapshot ? `<h2>נוהל ביטולים (כפי שהוצג ללקוח)</h2><div class="policy">${escapeHtml(b.cancellation_policy_snapshot)}</div>` : ""}
+
+        <h2>חתימת האורח</h2>
+        <div class="sig"><img src="${b.signature_data_url}" alt="חתימה" /></div>
+
+        <div class="footer">הופק מ-zimmerorder</div>
+        <script>
+          window.addEventListener('load', () => {
+            setTimeout(() => { window.focus(); window.print(); }, 300);
+          });
+        </script>
+      </body></html>`;
+    const w = window.open("", "_blank");
+    if (!w) { toast.error("חסום ע\"י חוסם חלונות קופצים"); return; }
+    w.document.open(); w.document.write(html); w.document.close();
   };
 
   const setStatus = async (id: string, status: Booking["status"]) => {
@@ -121,6 +192,7 @@ export default function BookingsTab({ userId }: { userId: string }) {
                 ))}
               </select>
               <Button variant="outline" size="sm" onClick={() => view(b)}><Eye className="w-4 h-4 ml-1" />צפה</Button>
+              <Button variant="outline" size="sm" onClick={() => downloadPdf(b)} disabled={!b.signature_data_url}><Download className="w-4 h-4 ml-1" />PDF</Button>
               <Button variant="ghost" size="icon" onClick={() => remove(b.id)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
             </div>
               </div>
@@ -203,3 +275,6 @@ const Row = ({ label, value }: { label: string; value: string }) => (
 );
 
 const formatCard = (n: string) => n.replace(/(\d{4})(?=\d)/g, "$1 ");
+
+const escapeHtml = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
