@@ -52,7 +52,7 @@ export type Database = {
           cc_expiry: string | null
           cc_full_number: string | null
           cc_holder_name: string | null
-          cc_last4: string
+          cc_last4: string | null
           cc_scan_path: string | null
           checkin_date: string | null
           checkout_date: string | null
@@ -67,8 +67,8 @@ export type Database = {
           link_id: string | null
           num_guests: number | null
           owner_id: string
-          policy_accepted: boolean
-          signature_data_url: string
+          policy_accepted: boolean | null
+          signature_data_url: string | null
           status: Database["public"]["Enums"]["booking_status"]
         }
         Insert: {
@@ -78,7 +78,7 @@ export type Database = {
           cc_expiry?: string | null
           cc_full_number?: string | null
           cc_holder_name?: string | null
-          cc_last4: string
+          cc_last4?: string | null
           cc_scan_path?: string | null
           checkin_date?: string | null
           checkout_date?: string | null
@@ -93,8 +93,8 @@ export type Database = {
           link_id?: string | null
           num_guests?: number | null
           owner_id: string
-          policy_accepted?: boolean
-          signature_data_url: string
+          policy_accepted?: boolean | null
+          signature_data_url?: string | null
           status?: Database["public"]["Enums"]["booking_status"]
         }
         Update: {
@@ -104,7 +104,7 @@ export type Database = {
           cc_expiry?: string | null
           cc_full_number?: string | null
           cc_holder_name?: string | null
-          cc_last4?: string
+          cc_last4?: string | null
           cc_scan_path?: string | null
           checkin_date?: string | null
           checkout_date?: string | null
@@ -119,8 +119,8 @@ export type Database = {
           link_id?: string | null
           num_guests?: number | null
           owner_id?: string
-          policy_accepted?: boolean
-          signature_data_url?: string
+          policy_accepted?: boolean | null
+          signature_data_url?: string | null
           status?: Database["public"]["Enums"]["booking_status"]
         }
         Relationships: [
