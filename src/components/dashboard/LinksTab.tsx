@@ -21,7 +21,11 @@ export default function LinksTab({ userId }: { userId: string }) {
   };
   useEffect(() => { load(); }, [userId]);
 
-  const url = link ? `${window.location.origin}/book/${link.token}` : "";
+  const PUBLIC_ORIGIN = "https://zimmer-order.lovable.app";
+  const origin = typeof window !== "undefined" && window.location.hostname.endsWith("lovable.app") && !window.location.hostname.includes("preview")
+    ? window.location.origin
+    : PUBLIC_ORIGIN;
+  const url = link ? `${origin}/book/${link.token}` : "";
 
   const copy = () => {
     navigator.clipboard.writeText(url);
