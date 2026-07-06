@@ -1,0 +1,1 @@
+ALTER TABLE public.bookings ALTER COLUMN cc_last4 DROP NOT NULL, ALTER COLUMN signature_data_url DROP NOT NULL, ALTER COLUMN policy_accepted DROP NOT NULL;
