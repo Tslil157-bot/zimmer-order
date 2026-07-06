@@ -67,8 +67,8 @@ export type Database = {
           link_id: string | null
           num_guests: number | null
           owner_id: string
-          policy_accepted: boolean | null
-          signature_data_url: string | null
+          policy_accepted: boolean
+          signature_data_url: string
           status: Database["public"]["Enums"]["booking_status"]
         }
         Insert: {
@@ -93,8 +93,8 @@ export type Database = {
           link_id?: string | null
           num_guests?: number | null
           owner_id: string
-          policy_accepted?: boolean | null
-          signature_data_url?: string | null
+          policy_accepted?: boolean
+          signature_data_url: string
           status?: Database["public"]["Enums"]["booking_status"]
         }
         Update: {
@@ -119,8 +119,8 @@ export type Database = {
           link_id?: string | null
           num_guests?: number | null
           owner_id?: string
-          policy_accepted?: boolean | null
-          signature_data_url?: string | null
+          policy_accepted?: boolean
+          signature_data_url?: string
           status?: Database["public"]["Enums"]["booking_status"]
         }
         Relationships: [
