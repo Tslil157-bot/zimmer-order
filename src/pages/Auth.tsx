@@ -20,6 +20,7 @@ export default function Auth() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
+  const [forgotMode, setForgotMode] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -64,6 +65,20 @@ export default function Auth() {
     if (res.error) toast.error("שגיאה בהתחברות עם Google");
   };
 
+  const handleForgot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const emailRes = emailSchema.safeParse(email);
+    if (!emailRes.success) return toast.error(emailRes.error.issues[0].message);
+    setLoading(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(emailRes.data, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    setLoading(false);
+    if (error) return toast.error(error.message);
+    toast.success("נשלח מייל לאיפוס סיסמה. בדקי את תיבת הדואר (וגם ספאם).");
+    setForgotMode(false);
+  };
+
   return (
     <div dir="rtl" className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-md">
@@ -80,6 +95,24 @@ export default function Auth() {
               <TabsTrigger value="signup">הרשמה</TabsTrigger>
             </TabsList>
             <TabsContent value="signin">
+              {forgotMode ? (
+                <form onSubmit={handleForgot} className="space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    הזיני את כתובת המייל שלך ונשלח קישור לאיפוס סיסמה.
+                  </p>
+                  <div>
+                    <Label htmlFor="email-forgot">מייל</Label>
+                    <Input id="email-forgot" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+                  </div>
+                  <Button type="submit" className="w-full" disabled={loading}>
+                    {loading && <Loader2 className="w-4 h-4 ml-2 animate-spin" />}
+                    שלח קישור לאיפוס
+                  </Button>
+                  <button type="button" className="text-sm text-muted-foreground hover:text-foreground w-full" onClick={() => setForgotMode(false)}>
+                    חזרה להתחברות
+                  </button>
+                </form>
+              ) : (
               <form onSubmit={handleSignIn} className="space-y-4">
                 <div>
                   <Label htmlFor="email-in">מייל</Label>
@@ -93,7 +126,11 @@ export default function Auth() {
                   {loading && <Loader2 className="w-4 h-4 ml-2 animate-spin" />}
                   התחבר
                 </Button>
+                <button type="button" className="text-sm text-primary hover:underline w-full" onClick={() => setForgotMode(true)}>
+                  שכחתי סיסמה
+                </button>
               </form>
+              )}
             </TabsContent>
             <TabsContent value="signup">
               <form onSubmit={handleSignUp} className="space-y-4">
